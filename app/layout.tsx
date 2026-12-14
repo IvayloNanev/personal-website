@@ -15,19 +15,19 @@ import "@fontsource/playfair-display/500.css";
 import "@fontsource/playfair-display/600.css";
 import "./globals.css";
 
-const siteUrl = "https://personal-website-ivaylo-nanev.vercel.app";
+import { SITE_URL } from "./site";
 const title = "Ivaylo Nanev — AI Product Designer & Software Engineer";
 const description =
   "Portfolio of Ivaylo Nanev. Projects include SyncFlow, Pulse Studio, Six Days and a sales report tool, built with Next.js, TypeScript, Supabase and the Claude API.";
 
 export const metadata: Metadata = {
-  metadataBase: new URL(siteUrl),
+  metadataBase: new URL(SITE_URL),
   title,
   description,
-  alternates: { canonical: "/" },
+  alternates: { canonical: SITE_URL },
   openGraph: {
     type: "website",
-    url: "/",
+    url: SITE_URL,
     siteName: "Ivaylo Nanev",
     title,
     description,

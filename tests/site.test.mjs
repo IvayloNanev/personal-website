@@ -47,14 +47,72 @@ test("every reel button has an accessible name", () => {
   for (const button of buttons) assert.match(button, /aria-label="[^"]+"/);
 });
 
-test("contact email and every project code link are in the bundle", () => {
-  assert.ok(bundle.includes("ivaylonanev@pursuit.org"), "contact email missing");
-  const codeUrls = [...content.matchAll(/codeUrl:\s*"([^"]+)"/g)].map((match) => match[1]);
-  assert.equal(codeUrls.length, 5);
-  for (const url of codeUrls) assert.ok(bundle.includes(url), `${url} missing`);
+const projectTitles = ["SyncFlow", "Pulse Studio", "Six Days", "Sales Report Assistant", "Vintage Unit Converter"];
+const liveUrls = ["https://syncflow-one.vercel.app", "https://pulse-studio-nyc.vercel.app"];
+const codeUrls = [
+  "https://github.com/IvayloNanev/syncflow",
+  "https://github.com/IvayloNanev/Pulse-Studio",
+  "https://github.com/IvayloNanev/closure-to-reopening-navigator",
+  "https://github.com/IvayloNanev/sales-coordinator-project",
+  "https://github.com/IvayloNanev/vintage-unit-converter",
+];
+
+test("project titles appear in the built bundle in the expected order", () => {
+  const found = [...bundle.matchAll(/title:"([^"]+)"/g)].map((match) => match[1]).filter((title) => projectTitles.includes(title));
+  assert.deepEqual(found, projectTitles);
 });
 
+test("canonical link and sitemap use the same URL", () => {
+  const canonical = html.match(/<link rel="canonical" href="([^"]+)"/)?.[1];
+  const sitemapUrl = read(join(dist, "sitemap.xml")).match(/<loc>([^<]+)<\/loc>/)?.[1];
+  assert.ok(canonical, "canonical link missing");
+  assert.equal(sitemapUrl, canonical);
+});
+
+test("contact email, live demo links and every project code link are in the bundle", () => {
+  assert.ok(bundle.includes("ivaylonanev@pursuit.org"), "contact email missing");
+  for (const url of liveUrls) assert.ok(bundle.includes(url), `${url} missing`);
+  for (const url of codeUrls) assert.ok(bundle.includes(url), `${url} missing`);
+  const sourceCodeUrls = [...content.matchAll(/codeUrl:\s*"([^"]+)"/g)].map((match) => match[1]);
+  assert.deepEqual(sourceCodeUrls, codeUrls, "app/content.ts codeUrls differ from the expected list");
+});
+
+test("reel state is exposed to assistive technology", () => {
+  assert.ok(allText.includes("aria-current"), "aria-current missing from dist");
+  assert.ok(allText.includes("aria-live"), "aria-live missing from dist");
+  assert.match(html, /aria-current="true"/);
+  assert.match(html, /aria-live="polite"/);
+});
+
+test("contact list stays visible on narrow screens", () => {
+  const css = allFiles.filter((file) => file.endsWith(".css")).map(read).join("\n");
+  const blocks = [...css.matchAll(/@media[^{]*max-width:\s*900px[^{]*\{/g)];
+  assert.ok(blocks.length > 0, "no max-width:900px media query in built CSS");
+  for (const block of blocks) {
+    // Take the media block body by matching braces.
+    let depth = 1;
+    let i = block.index + block[0].length;
+    const startBody = i;
+    for (; i < css.length && depth > 0; i++) {
+      if (css[i] === "{") depth++;
+      else if (css[i] === "}") depth--;
+    }
+    const body = css.slice(startBody, i).replace(/\s+/g, "");
+    assert.ok(!body.includes(".contact-list{display:none"), "900px media query hides .contact-list");
+  }
+});
+
+function walkSource(dir) {
+  return readdirSync(dir).flatMap((name) => {
+    const path = join(dir, name);
+    return statSync(path).isDirectory() ? walkSource(path) : [path];
+  });
+}
+
 test("old template text and removed content are gone", () => {
+  const appDir = new URL("../app/", import.meta.url).pathname;
+  const appSource = walkSource(appDir).filter((file) => /\.(tsx?|css|mjs|js)$/.test(file)).map(read).join("\n");
+  assert.ok(!appSource.includes("GSAP"), "app/ source still mentions GSAP");
   for (const banned of ["ethannanev@gmail.com", "Starter Project", "GSAP", "Coffee Shop"]) {
     assert.ok(!allText.includes(banned), `dist still contains "${banned}"`);
   }

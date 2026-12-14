@@ -22,15 +22,9 @@ function Reel({ active, moving, index }: { active: boolean; moving: boolean; ind
   );
 }
 
-/** True when focus sits inside a horizontally scrolling grid on the projection screen (e.g. the project grid). */
-function isInHorizontalScroller(element: Element | null) {
-  const screen = document.getElementById("projection-screen");
-  if (!element || !screen?.contains(element)) return false;
-  for (let node: Element | null = element; node && node !== screen; node = node.parentElement) {
-    const overflowX = window.getComputedStyle(node).overflowX;
-    if ((overflowX === "auto" || overflowX === "scroll") && node.scrollWidth > node.clientWidth + 1) return true;
-  }
-  return false;
+/** Arrow keys switch reels only when focus is on the page itself or on a reel button, so links and scrollable areas keep their native arrow-key behaviour. */
+function arrowKeysSwitchReels(element: Element | null) {
+  return !element || element === document.body || element.classList.contains("reel-control");
 }
 
 function ChapterLabel({ number, children }: { number: string; children: React.ReactNode }) {
@@ -143,7 +137,7 @@ export default function Home() {
   const audioRef = useRef<AudioContext | null>(null);
 
   const loadReel = useCallback((index: number) => {
-    if (index === active || changing) return;
+    if (index === active || changing) return false;
     setChanging(true);
     setMovingReel(index);
     window.setTimeout(() => setActive(index), 230);
@@ -151,14 +145,19 @@ export default function Home() {
       setChanging(false);
       setMovingReel(null);
     }, 780);
+    return true;
   }, [active, changing]);
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (event.altKey || event.ctrlKey || event.metaKey) return;
-      if (isInHorizontalScroller(document.activeElement)) return;
-      if (["ArrowDown", "ArrowRight"].includes(event.key)) loadReel((active + 1) % reels.length);
-      if (["ArrowUp", "ArrowLeft"].includes(event.key)) loadReel((active - 1 + reels.length) % reels.length);
+      if (!arrowKeysSwitchReels(document.activeElement)) return;
+      let next: number;
+      if (["ArrowDown", "ArrowRight"].includes(event.key)) next = (active + 1) % reels.length;
+      else if (["ArrowUp", "ArrowLeft"].includes(event.key)) next = (active - 1 + reels.length) % reels.length;
+      else return;
+      event.preventDefault();
+      if (loadReel(next)) document.getElementById(`reel-${reels[next].key}`)?.focus();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);

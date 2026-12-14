@@ -72,12 +72,6 @@ export const projects: Project[] = [
       "A vintage dashboard-styled converter for distance, temperature and weight, with a unit swap button and the conversion rate shown below the result.",
     technologies: "HTML • CSS • JavaScript",
     codeUrl: "https://github.com/IvayloNanev/vintage-unit-converter",
-    image: {
-      src: "/projects/vintage-converter.webp",
-      alt: "Vintage-style unit converter shown on a laptop, tablet and phone",
-      width: 1000,
-      height: 625,
-    },
   },
 ];
 
@@ -97,7 +91,7 @@ export const bring: [string, string][] = [
 ];
 
 export const processSteps: [string, string][] = [
-  ["Discover", "Talk to the people doing the work and look at the real material: emails, CSV exports, public records."],
+  ["Discover", "Start from real material: client emails, CSV exports, public records."],
   ["Define", "State the problem in a sentence, choose the smallest useful scope and list what is out of scope."],
   ["Design", "Sketch the flow and key screens, then check them against real examples before building."],
   ["Build", "Build in small steps with typed code, tests and an early working deploy."],
