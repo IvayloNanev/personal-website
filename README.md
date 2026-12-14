@@ -2,7 +2,7 @@
 
 Personal portfolio site for Ivaylo Nanev, AI product designer and software engineer. The site is a single page styled as a film projector: each reel on the left loads a chapter (about, process, what I bring, capabilities, selected work, contact) onto the screen.
 
-Live site: https://personal-website-ivaylo-nanev.vercel.app
+Live site: https://ivaylonanev.com
 
 ## Stack
 
