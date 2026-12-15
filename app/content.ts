@@ -3,14 +3,15 @@
 
 export type ReelKey = "opening" | "builder" | "bring" | "work" | "process" | "capabilities" | "contact";
 
-export const reels: { key: ReelKey; number: string; label: string }[] = [
-  { key: "opening", number: "01", label: "About" },
+/** `subtitle` is shown after the label on the chapter heading only. */
+export const reels: { key: ReelKey; number: string; label: string; subtitle?: string }[] = [
+  { key: "opening", number: "01", label: "About", subtitle: "2026" },
   { key: "process", number: "02", label: "My Process" },
   { key: "bring", number: "03", label: "What I Bring" },
   { key: "builder", number: "04", label: "The Builder" },
   { key: "capabilities", number: "05", label: "Capabilities" },
-  { key: "work", number: "06", label: "Selected Work" },
-  { key: "contact", number: "07", label: "Contact" },
+  { key: "work", number: "06", label: "Selected Work", subtitle: "Five Studies" },
+  { key: "contact", number: "07", label: "Contact", subtitle: "Final Frame" },
 ];
 
 export type Project = {
