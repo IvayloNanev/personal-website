@@ -1,78 +1,8 @@
 "use client";
 
+import Image from "next/image";
 import { useCallback, useEffect, useRef, useState } from "react";
-
-type ReelKey = "opening" | "builder" | "bring" | "work" | "process" | "capabilities" | "contact";
-
-const reels: { key: ReelKey; number: string; label: string }[] = [
-  { key: "opening", number: "01", label: "About" },
-  { key: "process", number: "02", label: "My Process" },
-  { key: "bring", number: "03", label: "What I Bring" },
-  { key: "builder", number: "04", label: "The Builder" },
-  { key: "capabilities", number: "05", label: "Capabilities" },
-  { key: "work", number: "06", label: "Selected Work" },
-  { key: "contact", number: "07", label: "Contact" },
-];
-
-const projects = [
-  {
-    title: "AI Strategy for Independent Coffee Shops",
-    category: "AI Strategy • Product Thinking",
-    image: "/projects/coffee-ai.webp",
-    alt: "Specialty coffee cup surrounded by subtle AI strategy and analytics displays",
-    description: "An AI adoption strategy for an independent coffee shop, identifying practical opportunities to improve customer experience, streamline daily operations, and support long-term growth.",
-    technologies: "AI Strategy • Business Analysis • UX Thinking • Customer Experience",
-    contribution: "Business analysis • AI opportunity mapping • Customer journey improvements • Implementation roadmap",
-  },
-  {
-    title: "Cinematic Portfolio",
-    category: "UX/UI Design • Front-End Development",
-    image: "/projects/cinematic-portfolio.webp",
-    alt: "Cinematic developer portfolio presented on a dark studio laptop",
-    description: "A cinematic developer portfolio inspired by luxury brands, editorial layouts, and immersive digital storytelling—built around refined typography, interaction, and subtle motion.",
-    technologies: "Next.js • React • Tailwind CSS • GSAP",
-    contribution: "UI/UX design • Front-end development • Motion design • Responsive implementation",
-  },
-  {
-    title: "Vintage Unit Converter",
-    category: "Front-End Development",
-    image: "/projects/vintage-converter.webp",
-    alt: "Vintage Unit Converter presented across laptop, tablet, and phone devices",
-    description: "A responsive conversion tool that transforms a simple utility into a polished experience through custom visual design, clear feedback, and considered interaction.",
-    technologies: "HTML • CSS • JavaScript",
-    contribution: "UI design • JavaScript logic • Responsive layout • User interaction design",
-  },
-];
-
-const builder = [
-  ["AI", "I approach AI as a product capability, not a decorative feature. I identify where intelligence can improve decisions, automate repetitive work, personalize experiences, or reveal useful patterns—then design the safeguards, feedback, and human oversight required for responsible use."],
-  ["Design", "I translate complex requirements into clear journeys, intuitive interactions, and coherent visual systems. Research, information architecture, prototyping, accessibility, content, motion, and feedback work together so the experience feels considered at every point."],
-  ["Product", "I connect customer needs, business objectives, and technical realities throughout delivery. By defining priorities, making trade-offs visible, building reusable foundations, and validating outcomes, I turn promising concepts into focused products that can evolve with confidence."],
-];
-
-const bring = [
-  ["Strategic Thinking", "Translate business objectives, user evidence, and market constraints into clear product priorities, measurable outcomes, and an actionable roadmap."],
-  ["AI-Native Development", "Identify high-value AI opportunities, assess feasibility and risk, and integrate automation or decision support where it creates meaningful operational value."],
-  ["Human-Centered Design", "Ground product decisions in user needs, behavior, accessibility, and context—reducing friction while strengthening adoption, confidence, and trust."],
-  ["Engineering Excellence", "Select maintainable technical foundations that balance delivery speed with reliability, performance, security, scalability, and long-term ownership."],
-  ["Clear Communication", "Align business, design, and engineering through concise artifacts, visible trade-offs, documented decisions, and a shared definition of success."],
-  ["Continuous Learning", "Validate assumptions, evaluate product signals, and adapt priorities as new evidence emerges—turning delivery into an ongoing cycle of improvement."],
-];
-
-const process = [
-  ["Discover", "Establish the product context through stakeholder conversations, user research, workflow analysis, and available data—identifying the underlying problem and business objectives."],
-  ["Define", "Synthesize findings into a clear problem statement, user requirements, success measures, prioritized scope, technical considerations, and an actionable product direction."],
-  ["Design", "Translate requirements into information architecture, user journeys, interaction flows, wireframes, prototypes, content, and a coherent visual system for validation."],
-  ["Build", "Implement a responsive, accessible, and maintainable product using reusable components, appropriate AI and data integrations, and continuous quality assurance."],
-  ["Refine", "Evaluate usability, performance, and product feedback; resolve friction, strengthen clarity, document key decisions, and prepare for launch and continued iteration."],
-];
-
-const capabilities = [
-  ["AI & Product Strategy", "OpenAI • Prompt Engineering • AI Workflows • Product Strategy"],
-  ["Front-End Development", "HTML • CSS • JavaScript • React • Next.js • Tailwind CSS"],
-  ["Design & Experience", "Figma • UX Research • UI Design • Prototyping • Motion Design"],
-  ["Collaboration & Workflow", "Git • GitHub • VS Code • Codex • Agile • Documentation"],
-];
+import { bring, builder, capabilities, contact, processSteps, projects, reels, type ReelKey } from "./content";
 
 function Reel({ active, moving, index }: { active: boolean; moving: boolean; index: number }) {
   return (
@@ -92,29 +22,46 @@ function Reel({ active, moving, index }: { active: boolean; moving: boolean; ind
   );
 }
 
+/** Arrow keys switch reels only when focus is on the page itself or on a reel button, so links and scrollable areas keep their native arrow-key behaviour. */
+function arrowKeysSwitchReels(element: Element | null) {
+  return !element || element === document.body || element.classList.contains("reel-control");
+}
+
 function ChapterLabel({ number, children }: { number: string; children: React.ReactNode }) {
   return <p className="chapter-label"><span>{number}</span>{children}</p>;
 }
 
 function ProjectScene() {
   return (
-    <div className="project-grid">
+    <div className="project-grid" role="region" aria-label="Projects" tabIndex={0}>
       {projects.map((project, index) => (
         <article className="project-card" key={project.title}>
           <div className="project-image-wrap">
-            <img src={project.image} alt={project.alt} />
+            {project.image ? (
+              <Image src={project.image.src} alt={project.image.alt} width={project.image.width} height={project.image.height} />
+            ) : (
+              <span className="project-title-card" aria-hidden="true">{project.title}</span>
+            )}
             <span className="image-burn" aria-hidden="true" />
             <span className="project-number">0{index + 1}</span>
           </div>
           <div className="project-copy">
             <p className="eyebrow">{project.category}</p>
             <h2>{project.title}</h2>
+            {project.collaborators && <p className="project-credit">{project.collaborators}</p>}
             <p className="project-description">{project.description}</p>
+            {project.contribution && <p className="project-contribution"><span>My part</span> {project.contribution}</p>}
             <p className="project-tools">{project.technologies}</p>
+            {(project.liveUrl || project.codeUrl) && (
+              <p className="project-links">
+                {project.liveUrl && <a href={project.liveUrl} target="_blank" rel="noreferrer" aria-label={`${project.title} live site (opens in new tab)`}>Live ↗</a>}
+                {project.codeUrl && <a href={project.codeUrl} target="_blank" rel="noreferrer" aria-label={`${project.title} source code on GitHub (opens in new tab)`}>Code ↗</a>}
+              </p>
+            )}
           </div>
         </article>
       ))}
-      </div>
+    </div>
   );
 }
 
@@ -131,7 +78,7 @@ function ProjectedChapter({ chapter }: { chapter: ReelKey }) {
   if (chapter === "builder") return (
     <div className="chapter text-chapter">
       <ChapterLabel number="04">Featured</ChapterLabel>
-      <header className="chapter-intro"><h2>The Builder</h2><p>I work across product strategy, experience design, and software engineering to carry ideas from early ambiguity to working systems. This multidisciplinary perspective keeps business intent, user value, and implementation quality connected throughout the product lifecycle.</p></header>
+      <header className="chapter-intro"><h2>The Builder</h2><p>I work across product, design and code, so the person who scopes a feature is also the one who builds and tests it. The projects in Selected Work show how that plays out.</p></header>
       <div className="three-grid">{builder.map(([title, copy], i) => <article key={title}><span>0{i + 1}</span><h3>{title}</h3><p>{copy}</p></article>)}</div>
     </div>
   );
@@ -139,14 +86,14 @@ function ProjectedChapter({ chapter }: { chapter: ReelKey }) {
   if (chapter === "bring") return (
     <div className="chapter text-chapter">
       <ChapterLabel number="03">Capability</ChapterLabel>
-      <header className="chapter-intro compact"><h2>What I Bring</h2><p>A cross-functional perspective that connects business strategy, user experience, AI opportunity, and technical execution—turning complex product decisions into focused, measurable progress.</p></header>
+      <header className="chapter-intro compact"><h2>What I Bring</h2><p>What I bring to a team, drawn from the projects I have built.</p></header>
       <div className="six-grid">{bring.map(([title, copy], i) => <article key={title}><span>0{i + 1}</span><h3>{title}</h3><p>{copy}</p></article>)}</div>
     </div>
   );
 
   if (chapter === "work") return (
     <div className="chapter work-chapter">
-      <ChapterLabel number="06">Selected Work · Three Studies</ChapterLabel>
+      <ChapterLabel number="06">Selected Work · Five Studies</ChapterLabel>
       <ProjectScene />
     </div>
   );
@@ -154,15 +101,15 @@ function ProjectedChapter({ chapter }: { chapter: ReelKey }) {
   if (chapter === "process") return (
     <div className="chapter text-chapter process-chapter">
       <ChapterLabel number="02">Process</ChapterLabel>
-      <header className="chapter-intro compact"><h2>My Process</h2><p>A structured, evidence-led approach that moves from product discovery and strategic definition through experience design, implementation, validation, and continuous improvement.</p></header>
-      <ol className="process-strip">{process.map(([title, copy], i) => <li key={title}><span>0{i + 1}</span><h3>{title}</h3><p>{copy}</p></li>)}</ol>
+      <header className="chapter-intro compact"><h2>My Process</h2><p>How a project moves from a real problem to working software.</p></header>
+      <ol className="process-strip">{processSteps.map(([title, copy], i) => <li key={title}><span>0{i + 1}</span><h3>{title}</h3><p>{copy}</p></li>)}</ol>
     </div>
   );
 
   if (chapter === "capabilities") return (
     <div className="chapter text-chapter">
       <ChapterLabel number="05">Capabilities</ChapterLabel>
-      <header className="chapter-intro compact"><h2>Capabilities</h2><p>Thoughtful strategy, elegant design, and reliable engineering—developed and refined as one connected practice.</p></header>
+      <header className="chapter-intro compact"><h2>Capabilities</h2><p>Tools and skills I use across my projects.</p></header>
       <div className="capability-grid">{capabilities.map(([title, items], i) => <article key={title}><span>0{i + 1}</span><h3>{title}</h3><p>{items}</p></article>)}</div>
     </div>
   );
@@ -170,11 +117,12 @@ function ProjectedChapter({ chapter }: { chapter: ReelKey }) {
   return (
     <div className="chapter contact-chapter">
       <ChapterLabel number="07">Contact · Final Frame</ChapterLabel>
-      <div className="contact-main"><p className="eyebrow">Currently open to new opportunities</p><h2>Let&apos;s Build<br /><em>Together.</em></h2><p>Whether you&apos;re building a product, exploring an AI opportunity, or looking for a thoughtful collaborator, great work begins with a conversation.</p><a href="mailto:ethannanev@gmail.com?subject=Let's%20build%20together">Start the conversation <span>↗</span></a></div>
+      <div className="contact-main"><p className="eyebrow">Currently open to new opportunities</p><h2>Let&apos;s Build<br /><em>Together.</em></h2><p>Building a product or hiring for a role? Send me an email and tell me what you are working on.</p><a href={`mailto:${contact.email}?subject=Let's%20build%20together`}>Start the conversation <span>↗</span></a></div>
       <nav className="contact-list" aria-label="Contact links">
-        <a href="mailto:ethannanev@gmail.com"><span>Email</span><strong>ethannanev@gmail.com</strong></a>
-        <a href="https://www.linkedin.com/in/dr-ethan-nanev-67620688/" target="_blank" rel="noreferrer"><span>LinkedIn</span><strong>Connect professionally ↗</strong></a>
-        <a href="https://github.com/IvayloNanev" target="_blank" rel="noreferrer"><span>GitHub</span><strong>Explore my code ↗</strong></a>
+        <a href={`mailto:${contact.email}`}><span>Email</span><strong>{contact.email}</strong></a>
+        <a href={contact.linkedin} target="_blank" rel="noreferrer" aria-label="LinkedIn profile (opens in new tab)"><span>LinkedIn</span><strong>Connect professionally ↗</strong></a>
+        <a href={contact.github} target="_blank" rel="noreferrer" aria-label="GitHub profile (opens in new tab)"><span>GitHub</span><strong>Explore my code ↗</strong></a>
+        <a href={contact.siteSource} target="_blank" rel="noreferrer" aria-label="Source code for this site on GitHub (opens in new tab)"><span>This site</span><strong>Site source ↗</strong></a>
       </nav>
       <div className="availability"><span className="status-dot" />Open to AI Product Development, Front-End Engineering, UX / Product Design, and Creative Technology.</div>
     </div>
@@ -189,7 +137,7 @@ export default function Home() {
   const audioRef = useRef<AudioContext | null>(null);
 
   const loadReel = useCallback((index: number) => {
-    if (index === active || changing) return;
+    if (index === active || changing) return false;
     setChanging(true);
     setMovingReel(index);
     window.setTimeout(() => setActive(index), 230);
@@ -197,12 +145,19 @@ export default function Home() {
       setChanging(false);
       setMovingReel(null);
     }, 780);
+    return true;
   }, [active, changing]);
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (["ArrowDown", "ArrowRight"].includes(event.key)) loadReel((active + 1) % reels.length);
-      if (["ArrowUp", "ArrowLeft"].includes(event.key)) loadReel((active - 1 + reels.length) % reels.length);
+      if (event.altKey || event.ctrlKey || event.metaKey) return;
+      if (!arrowKeysSwitchReels(document.activeElement)) return;
+      let next: number;
+      if (["ArrowDown", "ArrowRight"].includes(event.key)) next = (active + 1) % reels.length;
+      else if (["ArrowUp", "ArrowLeft"].includes(event.key)) next = (active - 1 + reels.length) % reels.length;
+      else return;
+      event.preventDefault();
+      if (loadReel(next)) document.getElementById(`reel-${reels[next].key}`)?.focus();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -231,6 +186,7 @@ export default function Home() {
   return (
     <main className="picture-house">
       <div className="projector-beam" aria-hidden="true" />
+      <p className="visually-hidden" aria-live="polite">Now showing: {reels[active].label}</p>
       <header className="topbar">
         <a href="#top" className="identity"><strong>IN</strong><span>Ivaylo Nanev</span></a>
         <p>Atelier Codex <span>•</span> Studies in Motion</p>
@@ -239,12 +195,12 @@ export default function Home() {
 
       <section className="projector-stage" id="top">
         <aside className="reel-shelf left-shelf" aria-label="Portfolio reels">
-          {reels.map((reel, index) => <button className={`reel-control ${active === index ? "is-active" : ""}`} key={reel.key} onClick={() => loadReel(index)} aria-pressed={active === index}><span className="reel-meta"><b>{reel.number}</b>{reel.label}</span><Reel active={active === index} moving={movingReel === index} index={index} /></button>)}
+          {reels.map((reel, index) => <button className={`reel-control ${active === index ? "is-active" : ""}`} key={reel.key} id={`reel-${reel.key}`} onClick={() => loadReel(index)} aria-label={`${reel.number} ${reel.label}`} aria-current={active === index ? "true" : undefined} aria-controls="projection-screen"><span className="reel-meta"><b>{reel.number}</b>{reel.label}</span><Reel active={active === index} moving={movingReel === index} index={index} /></button>)}
         </aside>
 
         <div className="projection-unit">
           <div className="film-edge top-edge" aria-hidden="true">{Array.from({ length: 9 }).map((_, i) => <i key={i} />)}</div>
-          <article className={`projection-screen ${changing ? "is-changing" : ""}`}>
+          <article className={`projection-screen ${changing ? "is-changing" : ""}`} id="projection-screen" aria-labelledby={`reel-${reels[active].key}`}>
             <div className="film-grain" aria-hidden="true" />
             <div className="scratches" aria-hidden="true" />
             <div className="codex-overlay" aria-hidden="true">
