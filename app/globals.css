@@ -28,7 +28,7 @@
   --charcoal: hsl(30 6% 11%);
   --frame-dark: hsl(30 8% 5%);
   --ivory: hsl(38 18% 92%);
-  --on-dark-muted: #9a9184;           /* 6.1:1 on the frame; idle reels, bars */
+  --on-dark-muted: #b0a798;           /* >=5.1:1 on the frame and lighter top bar; idle reels, bars */
   --brass: #b98b54;                   /* dark surfaces only, never text on parchment */
   --brass-light: #c8a06a;
   --glow: rgb(199, 153, 82);
@@ -162,7 +162,7 @@ button:focus-visible, a:focus-visible, [tabindex="0"]:focus-visible { outline: 1
 .projection-screen::after { content: ""; position: absolute; inset: 0; z-index: 8; pointer-events: none; background: rgba(219,133,84,.055); mix-blend-mode: screen; animation: projectorFlicker 2.6s steps(1) infinite; }
 .film-grain { position: absolute; inset: -48px; z-index: 10; pointer-events: none; opacity: .16; background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 180 180' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='4' stitchTiles='stitch'/%3E%3CfeComponentTransfer%3E%3CfeFuncR type='linear' slope='1.55' intercept='-.275'/%3E%3CfeFuncG type='linear' slope='1.55' intercept='-.275'/%3E%3CfeFuncB type='linear' slope='1.55' intercept='-.275'/%3E%3C/feComponentTransfer%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='.9'/%3E%3C/svg%3E"); background-size: 150px 150px; mix-blend-mode: soft-light; will-change: transform; animation: grainShift .18s steps(2) infinite; }
 .scratches { position: absolute; inset: 0; z-index: 9; pointer-events: none; opacity: .065; background: linear-gradient(91deg, transparent 18%, color-mix(in srgb, var(--scratch) 70%, transparent) 18.1%, transparent 18.2%, transparent 72%, color-mix(in srgb, var(--scratch) 55%, transparent) 72.08%, transparent 72.18%); animation: scratch 5.4s linear infinite; }
-.frame-counter { position: absolute; right: 3.8%; bottom: 3%; z-index: 5; margin: 0; font: 400 var(--fs-label)/1 var(--body); letter-spacing: .16em; color: var(--sepia-ink); }
+.frame-counter { position: absolute; right: 3.8%; bottom: 3%; z-index: 5; margin: 0; padding: 3px 7px; border-radius: 2px; background-color: var(--card-base); font: 400 var(--fs-label)/1 var(--body); letter-spacing: .16em; color: var(--ink); }
 
 /* Always-on loops pause when the tab is hidden or the screen is scrolled away. */
 html[data-paused] .picture-house::after, html[data-paused] .projector-beam, html[data-paused] .projection-screen::after,
