@@ -117,3 +117,51 @@ test("old template text and removed content are gone", () => {
     assert.ok(!allText.includes(banned), `dist still contains "${banned}"`);
   }
 });
+
+const builtCss = allFiles.filter((file) => file.endsWith(".css")).map(read).join("\n");
+
+/** Bodies of every @media block whose query matches `pattern`, found by matching braces. */
+function mediaBodies(css, pattern) {
+  return [...css.matchAll(/@media([^{]*)\{/g)].filter((m) => pattern.test(m[1])).map((block) => {
+    let depth = 1;
+    let i = block.index + block[0].length;
+    const start = i;
+    for (; i < css.length && depth > 0; i++) {
+      if (css[i] === "{") depth++;
+      else if (css[i] === "}") depth--;
+    }
+    return css.slice(start, i);
+  });
+}
+
+test("reduced motion turns off chapter transitions and the intro", () => {
+  const reduced = mediaBodies(builtCss, /prefers-reduced-motion:\s*reduce/).join("\n");
+  assert.ok(reduced.length > 0, "no prefers-reduced-motion block in built CSS");
+  assert.match(reduced, /\.chapter\[data-state/, "reduced-motion block does not cover [data-state] chapters");
+  assert.match(reduced, /\.intro\b/, "reduced-motion block does not cover the intro");
+});
+
+test("globals.css keeps colours in tokens and uses the heading font variable", () => {
+  const source = readFileSync(new URL("../app/globals.css", import.meta.url), "utf8").replace(/%23/g, "").replace(/\/\*[\s\S]*?\*\//g, "");
+  assert.ok(!/Georgia/.test(source), "globals.css still uses Georgia");
+  const rootEnd = source.indexOf("}", source.indexOf(":root"));
+  const outside = source.slice(0, source.indexOf(":root")) + source.slice(rootEnd + 1);
+  const hex = outside.match(/#[0-9a-fA-F]{3,8}\b/g) ?? [];
+  assert.deepEqual(hex, [], "hex colours outside :root");
+});
+
+test("page has a skip link to the projection screen", () => {
+  assert.match(html, /<a[^>]*class="skip-link"[^>]*href="#projection-screen"|<a[^>]*href="#projection-screen"[^>]*class="skip-link"/);
+  assert.match(html, /id="projection-screen"[^>]*tabindex="-1"|tabindex="-1"[^>]*id="projection-screen"/i);
+});
+
+test("chapter labels come from the reel list", () => {
+  const page = readFileSync(new URL("../app/page.tsx", import.meta.url), "utf8");
+  assert.ok(!page.includes('ChapterLabel number="'), "page.tsx hard-codes a ChapterLabel number");
+});
+
+test("no animation library dependency", () => {
+  const pkg = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8"));
+  const deps = { ...pkg.dependencies, ...pkg.devDependencies };
+  for (const name of ["gsap", "motion", "framer-motion"]) assert.ok(!(name in deps), `${name} is a dependency`);
+});
