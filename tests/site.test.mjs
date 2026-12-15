@@ -155,9 +155,59 @@ test("page has a skip link to the projection screen", () => {
   assert.match(html, /id="projection-screen"[^>]*tabindex="-1"|tabindex="-1"[^>]*id="projection-screen"/i);
 });
 
-test("chapter labels come from the reel list", () => {
-  const page = readFileSync(new URL("../app/page.tsx", import.meta.url), "utf8");
-  assert.ok(!page.includes('ChapterLabel number="'), "page.tsx hard-codes a ChapterLabel number");
+const reelList = [...content.matchAll(/\{\s*key:\s*"(\w+)",\s*number:\s*"(\d+)",\s*label:\s*"([^"]+)"(?:,\s*subtitle:\s*"([^"]+)")?\s*\}/g)]
+  .map(([, key, number, label, subtitle]) => ({ key, number, label, subtitle }));
+
+test("chapter labels and reel buttons match the reel list in app/content.ts", () => {
+  assert.equal(reelList.length, 7, "could not read 7 reels from app/content.ts");
+  const buttons = [...html.matchAll(/<button[^>]*class="reel-control[^"]*"[^>]*>/g)].map(([tag]) => ({
+    id: tag.match(/id="reel-([^"]+)"/)?.[1],
+    label: tag.match(/aria-label="([^"]+)"/)?.[1],
+  }));
+  assert.deepEqual(buttons, reelList.map((reel) => ({ id: reel.key, label: `${reel.number} ${reel.label}` })));
+  // The chapter rendered into the HTML is the first reel; its label is built from the same entry.
+  const label = html.match(/<p class="chapter-label"[^>]*>([\s\S]*?)<\/p>/)?.[1].replace(/<!-- -->/g, "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
+  const first = reelList[0];
+  assert.equal(label, `${first.number} ${first.label}${first.subtitle ? ` · ${first.subtitle}` : ""}`);
+  // The client bundle ships the same list, in the same order, for the other chapters.
+  const shipped = [...bundle.matchAll(/key:"(\w+)",number:"(\d+)",label:"([^"]+)"/g)].map(([, key, number, label]) => ({ key, number, label }));
+  assert.deepEqual(shipped.slice(0, 7), reelList.map(({ key, number, label }) => ({ key, number, label })));
+});
+
+const css = readFileSync(new URL("../app/globals.css", import.meta.url), "utf8");
+const pageSource = readFileSync(new URL("../app/page.tsx", import.meta.url), "utf8");
+const hookSource = readFileSync(new URL("../app/useReelTransition.ts", import.meta.url), "utf8");
+const msToken = (name) => {
+  const match = css.match(new RegExp(`--${name}:\\s*(\\d+)ms`));
+  assert.ok(match, `--${name} not found in globals.css as a ms value`);
+  return Number(match[1]);
+};
+
+test("--dur-exit matches the exit time the hook waits for", () => {
+  const exit = msToken("dur-exit");
+  const call = pageSource.match(/useReelTransition\((\d+)\)/)?.[1];
+  const fallback = hookSource.match(/useReelTransition\(exitMs\s*=\s*(\d+)\)/)?.[1];
+  assert.ok(call, "page.tsx does not pass an exit time to useReelTransition");
+  assert.equal(Number(call), exit, "page.tsx exit time differs from --dur-exit");
+  assert.equal(Number(fallback), exit, "useReelTransition default exit time differs from --dur-exit");
+});
+
+test("the longest chapter change finishes within 700ms", () => {
+  const maxStep = Number(pageSource.match(/Math\.min\(n,\s*(\d+)\)/)?.[1]);
+  assert.ok(maxStep > 0, "stagger cap not found in page.tsx");
+  const total = msToken("enter-delay") + maxStep * msToken("stagger") + msToken("dur-enter");
+  assert.ok(total <= 700, `longest change is ${total}ms`);
+  assert.ok(msToken("dur-exit") <= 700, "exit is longer than 700ms");
+});
+
+test("intro overlay and carousel controls are built", () => {
+  assert.match(html, /<div class="intro" aria-hidden="true">/, "aria-hidden .intro missing from index.html");
+  // Selected Work is not the first chapter, so its controls are in the client bundle.
+  for (const name of ["Previous project", "Next project"]) {
+    const control = bundle.match(new RegExp(`"aria-controls":"project-carousel","aria-label":"${name}","aria-disabled":`));
+    assert.ok(control, `${name} button (with aria-disabled) missing from the bundle`);
+  }
+  assert.ok(!/"aria-label":"(Previous|Next) project",disabled:/.test(bundle), "carousel buttons use the disabled attribute");
 });
 
 test("no animation library dependency", () => {

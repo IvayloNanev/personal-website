@@ -20,7 +20,7 @@ Page metadata (title, description, Open Graph and Twitter tags) is in `app/layou
 
 ## Motion
 
-All animation is plain CSS plus one small hook (`app/useReelTransition.ts`); there is no animation library. Only `transform`, `opacity` and `filter` are animated.
+All animation is plain CSS plus one small hook (`app/useReelTransition.ts`); there is no animation library. Chapter changes, reveals and hovers animate `transform`, `translate`, `opacity` and `filter`, which the browser can usually run without relayout. A few small decorative effects animate other properties: the grain textures move by `background-position`, the reel sketches draw with `stroke-dashoffset`, and the countdown overlay hides itself with `visibility` when it ends.
 
 The timings are tokens in `:root` in `app/globals.css`:
 
@@ -36,7 +36,7 @@ The timings are tokens in `:root` in `app/globals.css`:
 | `--dur-hover` | 240ms | Card lift, image zoom, link underline |
 
 - **Chapter change.** `useReelTransition` updates the active chapter at once (reel buttons and the live region never wait) and keeps the previous chapter on screen, hidden from assistive technology and inert, only for its exit. Clicking again mid-change is never blocked.
-- **First load.** A 3·2·1 countdown leader plays once over the screen (CSS only, about 1.4s). Any click, key or scroll skips it. The headline stays fully opaque throughout.
+- **First load.** A 3·2·1 countdown leader plays once over the screen (CSS only, about 1.4s). Any click, key or scroll skips it. The headline is sharp and fully opaque from the first frame; only the overlay fades.
 - **Always-on film loops** (grain, scratches, flicker, beam) pause while the tab is hidden or the screen is scrolled out of view.
 - **Reduced motion.** With `prefers-reduced-motion: reduce`, loops, the countdown, the cursor light and all movement are off; a chapter change is a 150ms fade.
 

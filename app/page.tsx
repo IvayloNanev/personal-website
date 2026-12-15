@@ -79,6 +79,9 @@ function ProjectScene({ reduced }: { reduced: boolean }) {
   const first = visible[0] ?? 0;
   const last = visible[visible.length - 1] ?? first;
 
+  const atStart = first === 0;
+  const atEnd = last === projects.length - 1;
+
   const show = (index: number) => {
     const row = rowRef.current;
     const cards = row?.querySelectorAll<HTMLElement>(".project-card");
@@ -88,7 +91,7 @@ function ProjectScene({ reduced }: { reduced: boolean }) {
   };
 
   return (
-    <div className="carousel" data-at-start={first === 0 || undefined} data-at-end={last === projects.length - 1 || undefined}>
+    <div className="carousel" data-at-start={atStart || undefined} data-at-end={atEnd || undefined}>
       <div className="project-grid" id="project-carousel" ref={rowRef} role="region" aria-label="Projects" tabIndex={0}>
         {projects.map((project, index) => (
           <article className="project-card" key={project.title} data-index={index} style={step(2 + index)}>
@@ -119,14 +122,14 @@ function ProjectScene({ reduced }: { reduced: boolean }) {
         ))}
       </div>
       <div className="carousel-controls" style={step(5)}>
-        <button type="button" className="carousel-button" aria-controls="project-carousel" aria-label="Previous project" disabled={first === 0} onClick={() => show(first - 1)}>←</button>
+        <button type="button" className="carousel-button" aria-controls="project-carousel" aria-label="Previous project" aria-disabled={atStart} onClick={() => { if (!atStart) show(first - 1); }}>←</button>
         <div className="carousel-dots">
           {projects.map((project, index) => (
             <button type="button" key={project.title} className={`carousel-dot ${visible.includes(index) ? "is-visible" : ""}`} aria-controls="project-carousel" aria-label={`Show project ${index + 1} of ${projects.length}: ${project.title}`} aria-current={first === index ? "true" : undefined} onClick={() => show(index)} />
           ))}
         </div>
         <p className="carousel-status">{last > first ? `${first + 1}–${last + 1}` : first + 1} of {projects.length}</p>
-        <button type="button" className="carousel-button" aria-controls="project-carousel" aria-label="Next project" disabled={last === projects.length - 1} onClick={() => show(first + 1)}>→</button>
+        <button type="button" className="carousel-button" aria-controls="project-carousel" aria-label="Next project" aria-disabled={atEnd} onClick={() => { if (!atEnd) show(first + 1); }}>→</button>
       </div>
     </div>
   );
@@ -227,6 +230,8 @@ export default function Home() {
   const audioRef = useRef<AudioContext | null>(null);
   const houseRef = useRef<HTMLElement>(null);
   const screenRef = useRef<HTMLElement>(null);
+  const lightRef = useRef<HTMLDivElement>(null);
+  const beamRef = useRef<HTMLDivElement>(null);
   useDocumentPause(screenRef);
 
   const loadReel = useCallback((index: number) => {
@@ -267,21 +272,28 @@ export default function Home() {
     };
   }, []);
 
-  // Cursor light and beam parallax: fine pointers only, written once per frame.
+  // Cursor light and beam parallax: fine pointers only. The variables are written
+  // on the two elements that read them (not on an ancestor), so a move restyles
+  // only those two. A frame is requested only from pointermove, so nothing runs
+  // while the pointer is still, and the screen's position is measured again only
+  // after a resize or scroll.
   useEffect(() => {
-    const house = houseRef.current;
     const screen = screenRef.current;
-    if (!house || !screen || reduced || !window.matchMedia("(hover: hover) and (pointer: fine)").matches) return;
+    const light = lightRef.current;
+    const beam = beamRef.current;
+    if (!screen || !light || !beam || reduced || !window.matchMedia("(hover: hover) and (pointer: fine)").matches) return;
     let frame = 0;
     let x = 0;
     let y = 0;
+    let box: DOMRect | null = null;
+    const invalidate = () => { box = null; };
     const paint = () => {
       frame = 0;
-      const box = screen.getBoundingClientRect();
-      screen.style.setProperty("--mx", `${x - box.left}px`);
-      screen.style.setProperty("--my", `${y - box.top}px`);
-      house.style.setProperty("--px", ((x / window.innerWidth) * 2 - 1).toFixed(3));
-      house.style.setProperty("--py", ((y / window.innerHeight) * 2 - 1).toFixed(3));
+      box ??= screen.getBoundingClientRect();
+      light.style.setProperty("--mx", `${x - box.left}px`);
+      light.style.setProperty("--my", `${y - box.top}px`);
+      beam.style.setProperty("--px", ((x / window.innerWidth) * 2 - 1).toFixed(3));
+      beam.style.setProperty("--py", ((y / window.innerHeight) * 2 - 1).toFixed(3));
     };
     const onMove = (event: PointerEvent) => {
       x = event.clientX;
@@ -289,8 +301,12 @@ export default function Home() {
       if (!frame) frame = window.requestAnimationFrame(paint);
     };
     window.addEventListener("pointermove", onMove, { passive: true });
+    window.addEventListener("resize", invalidate, { passive: true });
+    window.addEventListener("scroll", invalidate, { passive: true, capture: true });
     return () => {
       window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("resize", invalidate);
+      window.removeEventListener("scroll", invalidate, { capture: true });
       window.cancelAnimationFrame(frame);
     };
   }, [reduced]);
@@ -321,7 +337,7 @@ export default function Home() {
   return (
     <main className="picture-house" ref={houseRef}>
       <a className="skip-link" href="#projection-screen">Skip to content</a>
-      <div className="projector-beam" aria-hidden="true" />
+      <div className="projector-beam" ref={beamRef} aria-hidden="true" />
       <p className="visually-hidden" aria-live="polite">Now showing: {reel.label}</p>
       <header className="topbar">
         <a href="#top" className="identity"><strong>IN</strong><span>Ivaylo Nanev</span></a>
@@ -339,7 +355,7 @@ export default function Home() {
           <article className="projection-screen" id="projection-screen" ref={screenRef} tabIndex={-1} aria-labelledby={`reel-${reel.key}`}>
             <div className="film-grain" aria-hidden="true" />
             <div className="scratches" aria-hidden="true" />
-            <div className="cursor-light" aria-hidden="true" />
+            <div className="cursor-light" ref={lightRef} aria-hidden="true" />
             <div className="codex-overlay" aria-hidden="true">
               <span className="measure measure-top">⅓ · ⅔ · proporzione</span>
               <span className="measure measure-side">motus perpetuus · fol. {reel.number}</span>
