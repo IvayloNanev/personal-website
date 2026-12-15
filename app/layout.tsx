@@ -1,18 +1,4 @@
 import type { Metadata } from "next";
-// Self-hosted fonts (bundled at build time; no request to Google Fonts).
-import "@fontsource/inter/300.css";
-import "@fontsource/inter/400.css";
-import "@fontsource/inter/500.css";
-import "@fontsource/inter/600.css";
-import "@fontsource/outfit/300.css";
-import "@fontsource/outfit/400.css";
-import "@fontsource/outfit/500.css";
-import "@fontsource/outfit/600.css";
-import "@fontsource/outfit/700.css";
-import "@fontsource/playfair-display/400.css";
-import "@fontsource/playfair-display/400-italic.css";
-import "@fontsource/playfair-display/500.css";
-import "@fontsource/playfair-display/600.css";
 import "./globals.css";
 
 import { SITE_URL } from "./site";
@@ -42,9 +28,23 @@ export const metadata: Metadata = {
   icons: { icon: "/favicon.svg" },
 };
 
+/** Faces declared in globals.css; preloaded so they arrive before first paint. */
+const fonts = [
+  "inter-latin-400-normal",
+  "outfit-latin-400-normal",
+  "outfit-latin-500-normal",
+  "outfit-latin-600-normal",
+  "playfair-display-latin-400-normal",
+  "playfair-display-latin-400-italic",
+  "playfair-display-latin-500-normal",
+];
+
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
     <html lang="en">
+      <head>
+        {fonts.map((name) => <link key={name} rel="preload" href={`/fonts/${name}.woff2`} as="font" type="font/woff2" crossOrigin="" />)}
+      </head>
       <body>{children}</body>
     </html>
   );

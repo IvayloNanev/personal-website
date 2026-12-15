@@ -9,7 +9,7 @@ Live site: https://ivaylonanev.com
 - [Next.js 16](https://nextjs.org) (App Router) with `output: "export"`, so the build is a fully static site
 - React 19 and TypeScript
 - Tailwind CSS 4 plus hand-written CSS in `app/globals.css`
-- Self-hosted fonts via `@fontsource` (Inter, Outfit, Playfair Display)
+- Self-hosted fonts (Inter, Outfit, Playfair Display): the latin `.woff2` files from `@fontsource` are copied into `public/fonts/`, declared in `app/globals.css` with `font-display: optional` and preloaded in `app/layout.tsx`
 - `next/og` to generate the social preview image at build time
 
 ## Editing content

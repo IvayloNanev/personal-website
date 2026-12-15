@@ -56,6 +56,11 @@ function ExternalArrow() {
   return <span className="link-arrow" aria-hidden="true">↗</span>;
 }
 
+/** Appended to the accessible name after the visible text, so the name starts with what is on screen (WCAG 2.5.3). */
+function NewTab() {
+  return <span className="visually-hidden"> (opens in new tab)</span>;
+}
+
 function ProjectScene({ reduced }: { reduced: boolean }) {
   const rowRef = useRef<HTMLDivElement>(null);
   const [visible, setVisible] = useState<number[]>([0]);
@@ -140,7 +145,7 @@ function ChapterBody({ chapter, index, reduced }: { chapter: ReelKey; index: num
     <>
       <ChapterLabel index={index} />
       <p className="opening-name" style={step(1)}>Ivaylo Nanev</p>
-      <h1 style={step(1)}><span>Every great product</span><span>starts with an idea.</span><em>I build the rest.</em></h1>
+      <h2 className="hero-title" style={step(1)}><span>Every great product</span> <span>starts with an idea.</span> <em>I build the rest.</em></h2>
       <p className="opening-role" style={step(3)}>AI Product Designer<br />& Software Engineer</p>
     </>
   );
@@ -194,10 +199,10 @@ function ChapterBody({ chapter, index, reduced }: { chapter: ReelKey; index: num
         <a className="draw-link" style={step(3)} href={`mailto:${contact.email}?subject=Let's%20build%20together`}>Start the conversation <ExternalArrow /></a>
       </div>
       <nav className="contact-list" aria-label="Contact links">
-        <a href={`mailto:${contact.email}`} style={step(2)}><span>Email</span><strong>{contact.email}</strong></a>
-        <a href={contact.linkedin} style={step(3)} target="_blank" rel="noreferrer" aria-label="LinkedIn profile (opens in new tab)"><span>LinkedIn</span><strong>Connect professionally <ExternalArrow /></strong></a>
-        <a href={contact.github} style={step(4)} target="_blank" rel="noreferrer" aria-label="GitHub profile (opens in new tab)"><span>GitHub</span><strong>Explore my code <ExternalArrow /></strong></a>
-        <a href={contact.siteSource} style={step(5)} target="_blank" rel="noreferrer" aria-label="Source code for this site on GitHub (opens in new tab)"><span>This site</span><strong>Site source <ExternalArrow /></strong></a>
+        <a href={`mailto:${contact.email}`} style={step(2)}><span>Email</span> <strong>{contact.email}</strong></a>
+        <a href={contact.linkedin} style={step(3)} target="_blank" rel="noreferrer"><span>LinkedIn</span> <strong>Connect professionally <ExternalArrow /></strong><NewTab /></a>
+        <a href={contact.github} style={step(4)} target="_blank" rel="noreferrer"><span>GitHub</span> <strong>Explore my code <ExternalArrow /></strong><NewTab /></a>
+        <a href={contact.siteSource} style={step(5)} target="_blank" rel="noreferrer"><span>This site</span> <strong>Site source <ExternalArrow /></strong><NewTab /></a>
       </nav>
       <div className="availability" style={step(5)}><span className="status-dot" />Open to AI Product Development, Front-End Engineering, UX / Product Design, and Creative Technology.</div>
     </>
@@ -255,21 +260,26 @@ export default function Home() {
     return () => window.removeEventListener("keydown", onKey);
   }, [active, loadReel]);
 
-  // The opening countdown runs on CSS alone; any input skips it.
+  // The opening countdown runs on CSS alone (it hides itself when its 1.4s
+  // animation ends); any input skips it. The overlay is also removed when that
+  // animation ends, or 1.4s after navigation start, whichever comes first, so a
+  // late hydration never keeps it up longer.
   useEffect(() => {
     const house = houseRef.current;
-    if (!house) return;
+    const intro = house?.querySelector<HTMLElement>(".intro");
+    if (!house || !intro) return;
     const events = ["pointerdown", "keydown", "wheel", "touchstart", "scroll"] as const;
     const skip = () => {
       house.dataset.intro = "skip";
-      for (const name of events) window.removeEventListener(name, skip, true);
-    };
-    for (const name of events) window.addEventListener(name, skip, { capture: true, passive: true });
-    const done = window.setTimeout(skip, 1400);
-    return () => {
       window.clearTimeout(done);
+      intro.removeEventListener("animationend", onEnd);
       for (const name of events) window.removeEventListener(name, skip, true);
     };
+    const onEnd = (event: AnimationEvent) => { if (event.target === intro) skip(); };
+    for (const name of events) window.addEventListener(name, skip, { capture: true, passive: true });
+    intro.addEventListener("animationend", onEnd);
+    const done = window.setTimeout(skip, Math.max(0, 1400 - performance.now()));
+    return skip;
   }, []);
 
   // Cursor light and beam parallax: fine pointers only. The variables are written
@@ -337,6 +347,7 @@ export default function Home() {
   return (
     <main className="picture-house" ref={houseRef}>
       <a className="skip-link" href="#projection-screen">Skip to content</a>
+      <h1 className="visually-hidden">Ivaylo Nanev — portfolio</h1>
       <div className="projector-beam" ref={beamRef} aria-hidden="true" />
       <p className="visually-hidden" aria-live="polite">Now showing: {reel.label}</p>
       <header className="topbar">
@@ -347,7 +358,13 @@ export default function Home() {
 
       <section className="projector-stage" id="top">
         <aside className="reel-shelf left-shelf" aria-label="Portfolio reels">
-          {reels.map((item, index) => <button className={`reel-control ${active === index ? "is-active" : ""}`} key={item.key} id={`reel-${item.key}`} onClick={() => loadReel(index)} aria-label={`${item.number} ${item.label}`} aria-current={active === index ? "true" : undefined} aria-controls="projection-screen"><span className="reel-meta"><b>{item.number}</b>{item.label}</span><Reel active={active === index} moving={active === index && activeKey > 0} index={index} /></button>)}
+          {reels.map((item, index) => (
+            // "Loaded" sits beside the button, not in it, so the button's name is exactly its visible label.
+            <div className="reel-slot" key={item.key}>
+              <button className={`reel-control ${active === index ? "is-active" : ""}`} id={`reel-${item.key}`} onClick={() => loadReel(index)} aria-label={`${item.number} ${item.label}`} aria-current={active === index ? "true" : undefined} aria-controls="projection-screen"><span className="reel-meta"><b>{item.number}</b> {item.label}</span><Reel active={active === index} moving={active === index && activeKey > 0} index={index} /></button>
+              {active === index && <span className="reel-loaded" aria-hidden="true">Loaded</span>}
+            </div>
+          ))}
         </aside>
 
         <div className="projection-unit">
