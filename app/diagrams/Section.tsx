@@ -26,9 +26,10 @@ const LABEL_Y = [50, 100, 155, 211];
  */
 export default function Section({ id, steps, current, started }: { id: string; steps: Step[]; current: number; started: boolean }) {
   return (
-    <svg className="diagram section" viewBox="0 0 360 250" role="img" aria-labelledby={`${id}-title ${id}-desc`}>
-      <title id={`${id}-title`}>Pulse Studio drawn as a cross-section</title>
-      <desc id={`${id}-desc`}>{steps.map((s, i) => `${NUMERALS[i]}. ${s.title}`).join("; ")}, from top to bottom. Layer {current + 1} of {steps.length} is highlighted.</desc>
+    <>
+    {/* The drawing is decorative for assistive technology: the step list and step controls carry its content. */}
+    <p className="visually-hidden" id={`${id}-caption`}>Pulse Studio drawn as a cross-section, one stratum per step from top to bottom; the steps are listed beside it.</p>
+    <svg className="diagram section" viewBox="0 0 360 250" aria-hidden="true">
       <defs>
         <pattern id={`${id}-h0`} width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><path d="M0 0V6" /></pattern>
         <pattern id={`${id}-h1`} width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(-35)"><path d="M0 0V7" /></pattern>
@@ -52,5 +53,6 @@ export default function Section({ id, steps, current, started }: { id: string; s
         );
       })}
     </svg>
+    </>
   );
 }

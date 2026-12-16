@@ -54,14 +54,15 @@ function toothPath(prev: Wheel, w: Wheel) {
 /**
  * SyncFlow as a Leonardo-style gear train: one numbered wheel per step. Wheels up to the current step
  * are inked ([data-lit]); the current one turns 30° once and takes a brass wash ([data-now]).
- * Decorative detail lives in globals.css; the text equivalent is the step list beside it.
+ * Decorative detail lives in globals.css. The SVG is aria-hidden; its text equivalent is the step list beside it.
  */
 export default function GearTrain({ id, steps, current, started }: { id: string; steps: Step[]; current: number; started: boolean }) {
   const list = wheels(steps.length);
   return (
-    <svg className="diagram gear-train" viewBox="0 0 440 152" role="img" aria-labelledby={`${id}-title ${id}-desc`}>
-      <title id={`${id}-title`}>SyncFlow pipeline drawn as a gear train</title>
-      <desc id={`${id}-desc`}>{steps.map((s, i) => `${i + 1}. ${s.title}`).join("; ")}. Step {current + 1} of {steps.length} is highlighted.</desc>
+    <>
+    {/* The drawing is decorative for assistive technology: the step list and step controls carry its content. */}
+    <p className="visually-hidden" id={`${id}-caption`}>SyncFlow pipeline drawn as a gear train, one wheel per step; the steps are listed below.</p>
+    <svg className="diagram gear-train" viewBox="0 0 440 152" aria-hidden="true">
       <path className="construction-line" d="M20 147H420M20 143v8M420 143v8M220 143v8" />
       {list.map((w, i) => {
         const lit = started && i <= current;
@@ -82,5 +83,6 @@ export default function GearTrain({ id, steps, current, started }: { id: string;
         );
       })}
     </svg>
+    </>
   );
 }

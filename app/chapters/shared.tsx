@@ -72,7 +72,7 @@ export function StepControls({ name, steps, current, announce, go }: { name: str
       </div>
       <ol className="step-list">
         {steps.map((s, i) => (
-          <li key={s.title} data-current={i === current || undefined} aria-current={i === current ? "step" : undefined}>
+          <li key={s.title} data-current={i === current || undefined}>
             <span className="step-list-title"><b>{i + 1}</b> {s.title}</span>
             <span className="step-list-detail">{s.detail}</span>
           </li>

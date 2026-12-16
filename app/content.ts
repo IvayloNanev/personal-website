@@ -27,20 +27,22 @@ export const stats: Stat[] = [
   // source: `git log --no-merges --format=%an` on each default branch, counting the author names
   // Ivaylo Nanev, Dr. Ivaylo Nanev and Ethan Nanev: SyncFlow 124 + Pulse Studio 123 + Six Days 44 + Sales Report Assistant 100 = 391
   { value: 391, label: "Commits" },
-  // source: `git log --format=%s | grep -c '^Merge pull request'`: SyncFlow 61 + Pulse Studio 67 = 128
-  { value: 128, label: "Merged pull requests" },
+  // source: `git log --format=%s | grep -c '^Merge pull request'` on each default branch:
+  // SyncFlow 61 + Pulse Studio 67 + Six Days 0 + Sales Report Assistant 8 (#2–#9) = 136
+  { value: 136, label: "Merged pull requests" },
   // source: unique CREATE TABLE names, minus drops: SyncFlow db/*.sql 14 + Pulse Studio supabase/migrations 28 = 42
   { value: 42, label: "Postgres tables" },
   // source: CREATE POLICY replayed in migration order, minus DROP POLICY: SyncFlow 13 + Pulse Studio 48 (75 created, 28 dropped, 1 re-created) = 61
   { value: 61, label: "Row-level security policies" },
   // source: unique CREATE (OR REPLACE) FUNCTION names, minus drops: SyncFlow 14 + Pulse Studio 60 = 74
   { value: 74, label: "SQL functions" },
-  // source: SyncFlow `node --test` 367 + Pulse Studio pgTAP plan() total 214 + Pulse Studio `playwright test --list` 195 minus 1 skipped = 194
-  // + Six Days `node --test` 38 + Sales Report Assistant `node --test` 31 and pytest 3 = 847, shown rounded down
-  { value: 800, suffix: "+", label: "Automated tests" },
+  // source: test cases only: SyncFlow `node --test` 367 + Pulse Studio `playwright test --list` 195 minus 1 skipped = 194
+  // + Six Days `node --test` 38 + Sales Report Assistant `node --test` 31 and pytest 3 = 34; total 633, shown rounded down.
+  // Pulse Studio's 214 pgTAP assertions (plan() total) are not test cases; statsNote names them separately.
+  { value: 600, suffix: "+", label: "Automated tests" },
 ];
 
-export const statsNote = "Across SyncFlow, Pulse Studio, Six Days and Sales Report Assistant. Team projects include teammates' work.";
+export const statsNote = "Across SyncFlow, Pulse Studio, Six Days and Sales Report Assistant. Tests are test cases, plus 214 database assertions (pgTAP). Team projects include teammates' work.";
 
 export type Project = {
   title: string;
@@ -62,7 +64,7 @@ export const projects: Project[] = [
   {
     title: "Pulse Studio",
     // source: first and last commit dates on Pulse-Studio main (2026-08-22, 2026-08-27); 67 "Merge pull request" commits
-    kicker: "Aug 22–27, 2026 · six days · 67 merged PRs · team project",
+    kicker: "Aug 22–27, 2026 · 67 merged PRs · team project",
     line: "Four connected products — member booking, staff scheduling, a member support assistant and re-engagement outreach — on one Supabase database.",
     liveUrl: "https://pulse-studio-nyc.vercel.app",
     codeUrl: "https://github.com/IvayloNanev/Pulse-Studio",
@@ -111,7 +113,9 @@ export const syncflowImage = {
 
 /** Pulse Studio, drawn as a cross-section: one stratum per step, top to bottom. */
 export const pulseLayers: Step[] = [
-  { title: "Products", detail: "Four apps: member booking, staff scheduling and attendance, a member support assistant and re-engagement outreach." },
+  // source: Pulse-Studio supabase/migrations/20260823183000_add_product_c_read_only_contract.sql (product_c_policy_answers with source_section;
+  // "Product C never receives mutation access to Products A, B, or D"); 20260824042000_expand_product_c_policy_registry.sql
+  { title: "Products", detail: "The support assistant is read-only: it answers from a registry of approved policy answers, each tied to a business-rules section, and has no write access to the other three products." },
   // source: Pulse-Studio supabase/migrations: 60 unique functions, 6 CREATE TRIGGER; security definer on book_class_session, member_waitlist_position,
   // record_attendance, send_outreach; consume_product_c_assistant_quota (20260824041000_add_product_c_assistant_rate_limits.sql)
   { title: "Rules", detail: "60 SQL functions and 6 triggers. Security-definer RPCs for booking, waitlist, attendance and outreach; assistant rate limits enforced in Postgres." },
@@ -124,7 +128,7 @@ export const pulseLayers: Step[] = [
 
 // source: Pulse-Studio `git log --no-merges --format=%an | sort | uniq -c` → 123 of 127 by Ivaylo's identities;
 // supabase/tests/database: 6 of 9 files created by Ashley Merejildo (3) and Reymundo Bermejo (3); commits 15aa792, e4103c6
-export const pulseCredit = "123 of 127 non-merge commits mine. Six of the nine pgTAP suites by Ashley Merejildo and Reymundo Bermejo; Reymundo also built Product B session safeguards, shared-security hardening and their end-to-end tests.";
+export const pulseCredit = "I wrote 123 of the 127 non-merge commits. Ashley Merejildo and Reymundo Bermejo wrote six of the nine pgTAP suites; Reymundo also built Product B session safeguards, shared-security hardening and their e2e tests.";
 
 export type Plate = { name: string; line: string; points: string[]; links: { label: string; url: string }[] };
 
@@ -149,7 +153,8 @@ export const moreWork: Plate[] = [
     line: projects[3].line,
     points: [
       // source: sales-coordinator-project README.md ("excludes invalid records"), lib/sales.js invalidRecords
-      "Invalid rows excluded and listed, never silently fixed",
+      // app/components/ValidationResults.jsx and ReportSetup.jsx list every invalid row (file, row, order, issue) before the report
+      "Invalid rows are excluded and reported, not silently fixed",
       // source: lib/sales.js recordIdentity: "Duplicate sales row; first valid occurrence kept"; README sample "One order number duplicated across two files"
       "Duplicates across files caught; the first valid row is kept",
       // source: `python scripts/validate_sales_data_manager.py` → "Validation passed" on data/sample-superstore.csv (9,994 rows)
@@ -172,8 +177,9 @@ export const moreWork: Plate[] = [
       "diagram-js: near-aligned bendpoint drag, with a test",
     ],
     links: [
-      { label: "excalidraw", url: "https://github.com/IvayloNanev/excalidraw" },
-      { label: "diagram-js", url: "https://github.com/IvayloNanev/diagram-js" },
+      // Links open the forks' branch lists, where the codex/* fix branches are (git ls-remote --heads, December 2026).
+      { label: "excalidraw", url: "https://github.com/IvayloNanev/excalidraw/branches/all" },
+      { label: "diagram-js", url: "https://github.com/IvayloNanev/diagram-js/branches/all" },
     ],
   },
 ];

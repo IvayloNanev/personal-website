@@ -52,10 +52,10 @@ The timings are tokens in `:root` in `app/globals.css`:
 - **Chapter change.** `useReelTransition` updates the active chapter at once (reel buttons and the live region never wait) and keeps the previous chapter on screen, hidden from assistive technology and inert, only for its exit. Clicking again mid-change is never blocked.
 - **First load.** A 3·2·1 countdown leader plays once over the screen (CSS only, about 1.4s). Any click, key or scroll skips it. The headline is sharp and fully opaque from the first frame; only the overlay fades.
 - **Always-on film loops** (grain, scratches, flicker, beam) pause while the tab is hidden or the screen is scrolled out of view.
-- **Diagrams.** SyncFlow's wheels and Pulse Studio's strata ink in one step every 1100ms (never faster than `--dur-ink`), starting once the chapter has settled and the drawing is at least half in view. The current wheel turns 30° and takes a brass wash. Any click, focus or hover on a diagram stops auto-play for good; a hidden tab pauses it. Steps can be driven with the numbered step row (arrow keys, Home, End), the ‹ › buttons or "Step n of m"; the live region speaks only after the visitor uses them. Every step's text is in the page as an ordered list; on desktop only the current one shows.
+- **Diagrams.** SyncFlow's wheels and Pulse Studio's strata ink in one step every 1100ms (never faster than `--dur-ink`), starting once the chapter has settled and the drawing is at least half in view. The current wheel turns 30° and takes a brass wash. A click on a diagram, or focus or a key press in its step controls, stops auto-play for good; hovering does not. A hidden tab pauses it. Steps can be driven with the numbered step row (arrow keys, Home, End), the ‹ › buttons or "Step n of m"; the live region speaks only after the visitor uses them. Every step's text is in the page as an ordered list; on desktop only the current one shows. The drawings themselves are `aria-hidden` (a one-sentence visually hidden caption names each), so screen readers hear each step once.
 - **Counters.** Proof numerals count up once in 1200ms (ease-out-expo) with an ink-bleed blur and a quill underline; screen readers get the final value.
 - **Pointer.** On fine pointers the cursor carries a candlelight glow that flickers between 85% and 100% over 3s, and the SyncFlow plate drifts up to 6px with the pointer.
-- **Arrow keys** change reels when focus is on the page or a reel button; inside a diagram's step row they change the step instead. The "Next: …" button in the screen's corner moves to the next reel.
+- **Arrow keys** change reels when focus is on the page, a reel button or the Next button; inside a diagram's step row they change the step instead. The "Next: …" button sits just left of the FOLIO · STUDY frame counter in the screen's bottom-right corner (above it on narrow screens) and moves to the next reel.
 - **Reduced motion.** With `prefers-reduced-motion: reduce`, loops, the countdown, the cursor light and all movement are off; a chapter change is a 150ms fade. Diagrams are drawn in full, counters show their final numbers, nothing auto-plays, and (where the screen is tall enough) every step's text is listed.
 - **Narrow screens** (900px and below) scroll as one page: chapters stack, every step's text shows, and drawings and counters run when half in view.
 
@@ -66,11 +66,12 @@ Counted on each project's default branch (December 2026). Author identities: Iva
 | Figure | How it was counted |
 | --- | --- |
 | 391 commits | `git log --no-merges --format=%an`: SyncFlow 124 + Pulse Studio 123 + Six Days 44 + Sales Report Assistant 100 |
-| 128 merged pull requests | `git log --format=%s \| grep -c '^Merge pull request'`: SyncFlow 61 + Pulse Studio 67 |
+| 136 merged pull requests | `git log --format=%s \| grep -c '^Merge pull request'`: SyncFlow 61 + Pulse Studio 67 + Six Days 0 + Sales Report Assistant 8 (#2–#9) |
 | 42 Postgres tables | Unique `CREATE TABLE` minus drops: SyncFlow `db/*.sql` 14 + Pulse Studio `supabase/migrations` 28 |
 | 61 row-level security policies | `CREATE POLICY` replayed in migration order minus `DROP POLICY`: SyncFlow 13 + Pulse Studio 48 (75 created, 28 dropped, 1 re-created) |
 | 74 SQL functions | Unique `CREATE (OR REPLACE) FUNCTION` minus drops: SyncFlow 14 + Pulse Studio 60 |
-| 800+ tests | SyncFlow `node --test` 367 + Pulse Studio pgTAP `plan()` 214 + Pulse Studio Playwright 194 (`playwright test --list` 195, 1 skipped) + Six Days 38 + Sales Report Assistant 34 (31 `node --test` + 3 pytest) = 847 |
+| 600+ automated tests | Test cases only: SyncFlow `node --test` 367 (after `npm ci`) + Pulse Studio Playwright 194 (`playwright test --list` 195, 1 skipped) + Six Days 38 + Sales Report Assistant 34 (31 `node --test` + 3 pytest) = 633 |
+| plus 214 database assertions | Pulse Studio pgTAP `plan()` total; named in the footnote, not counted as tests |
 
 SyncFlow was built with Mosiah James. Pulse Studio is a team project (123 of 127 non-merge commits by Ivaylo); its counts are for the whole codebase.
 

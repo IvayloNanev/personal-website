@@ -6,7 +6,7 @@ import { ChapterLabel, ExternalLink, StepControls, step } from "./shared";
 const project = projects[1];
 
 export default function Pulse({ index }: { index: number }) {
-  const { rootRef, current, started, announce, reduced, go } = useStepper(pulseLayers.length);
+  const { rootRef, viewRef, current, started, announce, reduced, go } = useStepper(pulseLayers.length);
   return (
     <>
       <ChapterLabel index={index} text={project.kicker} />
@@ -14,11 +14,12 @@ export default function Pulse({ index }: { index: number }) {
         <h2 className="chapter-title" style={step(1)}>{project.title}</h2>
         <p className="project-line" style={step(2)}>{project.line}</p>
       </header>
-      <div className="project-body" ref={rootRef} data-all={reduced || undefined}>
+      {/* Clicks and focus in the step panel pause auto-play (rootRef); the whole body coming into view starts it (viewRef). */}
+      <div className="project-body" ref={viewRef} data-all={reduced || undefined}>
         <div className="section-panel" style={step(3)}>
           <Section id="pulse-section" steps={pulseLayers} current={current} started={started} />
         </div>
-        <div className="diagram-panel" style={step(4)}>
+        <div className="diagram-panel" ref={rootRef} style={step(4)}>
           <StepControls name="Pulse Studio" steps={pulseLayers} current={current} announce={announce} go={go} />
           <p className="credit">{pulseCredit}</p>
           <p className="project-links">

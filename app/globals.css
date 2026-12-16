@@ -150,7 +150,7 @@ button:focus-visible, a:focus-visible, [tabindex="0"]:focus-visible { outline: 1
 /* The rolling digit is drawn on its own compositor layer, which renders text a
  * shade brighter than the page. Putting the whole folio on one layer keeps the
  * digit and its neighbours identical. */
-.bar-folio { display: inline-block; color: inherit; will-change: transform; }
+.bar-folio, .frame-counter > [aria-hidden] { display: inline-block; color: inherit; will-change: transform; }
 
 /* ---------- Projector ---------- */
 .projector-stage { min-height: 0; display: grid; grid-template-columns: minmax(145px, 13vw) minmax(560px, 1fr); gap: clamp(12px, 1.7vw, 28px); }
@@ -164,8 +164,10 @@ button:focus-visible, a:focus-visible, [tabindex="0"]:focus-visible { outline: 1
 .projection-screen::after { content: ""; position: absolute; inset: 0; z-index: 8; pointer-events: none; background: rgba(219,133,84,.055); mix-blend-mode: screen; animation: projectorFlicker 2.6s steps(1) infinite; }
 .film-grain { position: absolute; inset: -48px; z-index: 10; pointer-events: none; opacity: .16; background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 180 180' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='4' stitchTiles='stitch'/%3E%3CfeComponentTransfer%3E%3CfeFuncR type='linear' slope='1.55' intercept='-.275'/%3E%3CfeFuncG type='linear' slope='1.55' intercept='-.275'/%3E%3CfeFuncB type='linear' slope='1.55' intercept='-.275'/%3E%3C/feComponentTransfer%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='.9'/%3E%3C/svg%3E"); background-size: 150px 150px; mix-blend-mode: soft-light; will-change: transform; animation: grainShift .18s steps(2) infinite; }
 .scratches { position: absolute; inset: 0; z-index: 9; pointer-events: none; opacity: .065; background: linear-gradient(91deg, transparent 18%, color-mix(in srgb, var(--scratch) 70%, transparent) 18.1%, transparent 18.2%, transparent 72%, color-mix(in srgb, var(--scratch) 55%, transparent) 72.08%, transparent 72.18%); animation: scratch 5.4s linear infinite; }
-/* "Next: <reel> →" in the bottom-right corner of the screen. */
-.next-reel { position: absolute; right: 3.8%; bottom: 3%; z-index: 5; display: inline-flex; gap: var(--space-2); align-items: center; margin: 0; padding: 5px 10px; border: 1px solid var(--rule-strong); border-radius: 2px; background-color: var(--card-base); color: var(--ink); cursor: pointer; font: 500 var(--fs-label)/1 var(--interface); letter-spacing: .16em; text-transform: uppercase; transition: background-color var(--dur-hover) var(--ease-out), color var(--dur-hover) var(--ease-out); }
+/* Bottom-right corner of the screen: "Next: <reel> →", then the frame counter where it has always been. */
+.frame-foot { position: absolute; right: 3.8%; bottom: 3%; z-index: 5; display: flex; gap: var(--space-3); align-items: flex-end; }
+.frame-counter { margin: 0; padding: 3px 7px; border-radius: 2px; background-color: var(--card-base); font: 400 var(--fs-label)/1 var(--body); letter-spacing: .16em; color: var(--ink); }
+.next-reel { display: inline-flex; gap: var(--space-2); align-items: center; margin: 0; padding: 5px 10px; border: 1px solid var(--rule-strong); border-radius: 2px; background-color: var(--card-base); color: var(--ink); cursor: pointer; font: 500 var(--fs-label)/1 var(--interface); letter-spacing: .16em; text-transform: uppercase; transition: background-color var(--dur-hover) var(--ease-out), color var(--dur-hover) var(--ease-out); }
 .next-reel:hover { background-color: var(--card-base-hover); color: var(--sepia-ink); }
 .next-reel span { display: inline-block; transition: transform 200ms var(--ease-out); }
 .next-reel:is(:hover, :focus-visible) span { transform: translateX(3px); }
@@ -182,6 +184,7 @@ html[data-paused] .film-grain, html[data-paused] .scratches, html[data-paused] .
 .measure-side { right: 1.25%; top: 22%; writing-mode: vertical-rl; padding-right: 5px; border-right: 1px solid var(--rule); }
 .codex-note { position: absolute; font: italic 12px/1.15 var(--heading); letter-spacing: .04em; transform: rotate(-7deg); }
 .note-a { left: 64px; bottom: 14px; transform: rotate(-2deg); white-space: nowrap; }
+.note-b { left: 3%; top: 3%; transform: rotate(-4deg); }
 /* Linework stays in the margins the chapters never use (padding is at least
  * 30px at the sides and 48px at the bottom), so it never crosses text: a
  * quarter compass in the bottom-left corner (radius 44px) and registration
@@ -543,16 +546,17 @@ a:is(:hover, :focus-visible) .link-arrow { transform: translate(2px, -2px); }
   .reel-meta b { display: none; }
   .reel-control.is-active .reel-meta { text-decoration: underline; text-underline-offset: 3px; }
 
-  .measure-side, .compass-arc { display: none; }
+  .measure-side, .note-b, .compass-arc { display: none; }
   .note-a { left: 2.6%; }
   .measure-top { top: 12px; color: transparent; }
-  .next-reel { position: static; align-self: flex-end; margin: 0 22px 16px; }
+  .frame-foot { position: static; align-self: flex-end; flex-direction: column; gap: var(--space-2); margin: 0 22px 16px; }
 
   .chapter, :is(.proof-chapter, .project-chapter, .more-chapter, .toolkit-chapter) { flex: 1; height: auto; overflow: visible; padding: 44px 22px 20px; }
   .chapter-label { margin-bottom: 19px; }
   .chapter-label::after { display: none; }
   .chapter-title { font-size: 2.375rem; }
-  .opening-chapter { padding-left: 22px; justify-content: center; }
+  /* padding-top keeps the centred lead clear of the absolutely placed chapter label (top: 44px). */
+  .opening-chapter { padding-top: 84px; padding-left: 22px; justify-content: center; }
   .opening-chapter .chapter-label { top: 44px; }
   .opening-lead { margin-bottom: 72px; }
   .opening-role { right: 22px; bottom: 20px; }

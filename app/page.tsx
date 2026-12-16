@@ -34,9 +34,9 @@ function Reel({ active, moving, index }: { active: boolean; moving: boolean; ind
   );
 }
 
-/** Arrow keys switch reels only when focus is on the page itself or on a reel button, so links and scrollable areas keep their native arrow-key behaviour. */
+/** Arrow keys switch reels only when focus is on the page itself, a reel button or the Next button, so links and scrollable areas keep their native arrow-key behaviour. */
 function arrowKeysSwitchReels(element: Element | null) {
-  return !element || element === document.body || element.classList.contains("reel-control");
+  return !element || element === document.body || element.classList.contains("reel-control") || element.classList.contains("next-reel");
 }
 
 /** Units digit of the folio number, drawn as a 1–7 strip that rolls to the current value. Decorative: the text sits beside it in a visually hidden span. */
@@ -188,6 +188,7 @@ export default function Home() {
   };
 
   const reel = reels[active];
+  const study = String(active + 1).padStart(2, "0");
   const last = active === reels.length - 1;
   const next = last ? 0 : active + 1;
 
@@ -224,6 +225,7 @@ export default function Home() {
               <span className="measure measure-top">⅓ · ⅔ · proporzione</span>
               <span className="measure measure-side">motus perpetuus · fol. {reel.number}</span>
               <span className="codex-note note-a">la luce rivela la forma</span>
+              <span className="codex-note note-b">studio del moto</span>
               <i className="compass-arc" />
               <i className="construction-axis axis-x" />
               <i className="construction-axis axis-y" />
@@ -236,9 +238,15 @@ export default function Home() {
             <div className="intro" aria-hidden="true">
               <div className="intro-leader"><i className="intro-hand" /><span>3</span><span>2</span><span>1</span></div>
             </div>
-            <button type="button" className="next-reel" onClick={() => loadReel(next)}>
-              {last ? <>Back to start <span aria-hidden="true">↺</span></> : <>Next: {reels[next].label} <span aria-hidden="true">→</span></>}
-            </button>
+            <div className="frame-foot">
+              <button type="button" className="next-reel" onClick={() => loadReel(next)}>
+                {last ? <>Back to start <span aria-hidden="true">↺</span></> : <>Next: {reels[next].label} <span aria-hidden="true">→</span></>}
+              </button>
+              <p className="frame-counter">
+                <span aria-hidden="true">FOLIO 0<RollingDigit value={active + 1} /> · STUDY 0<RollingDigit value={active + 1} /></span>
+                <span className="visually-hidden">Folio {reel.number} · Study {study}</span>
+              </p>
+            </div>
           </article>
           <div className="film-edge bottom-edge" aria-hidden="true">{Array.from({ length: 9 }).map((_, i) => <i key={i} />)}</div>
         </div>
@@ -247,7 +255,7 @@ export default function Home() {
 
       <footer className="bottombar">
         <p>Designed & built by Ivaylo Nanev</p>
-        <p><span aria-hidden="true">← →</span> change reel</p>
+        <p><span>←</span> Select a mechanism or use arrow keys <span>→</span></p>
         <p><span className="bar-folio" aria-hidden="true">Folio 0<RollingDigit value={active + 1} /> / 07 · {reel.label}</span><span className="visually-hidden">Folio {reel.number} / 07 · {reel.label}</span></p>
       </footer>
     </main>

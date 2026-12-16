@@ -219,14 +219,31 @@ test("intro overlay, next-reel button and diagram step controls are built", () =
   assert.ok(!/"aria-label":"(Previous|Next) step",disabled:/.test(bundle), "step buttons use the disabled attribute");
 });
 
-test("diagrams are labelled images with a title and description", () => {
+test("diagrams are hidden from assistive technology; the step list carries their content once", () => {
+  // Step titles were read three times (svg desc, step row, list); now the svg is aria-hidden with a
+  // one-sentence visually hidden caption, and only the step row marks the current step.
   for (const name of ["GearTrain", "Section"]) {
     const source = readFileSync(new URL(`../app/diagrams/${name}.tsx`, import.meta.url), "utf8");
-    assert.match(source, /<svg[^>]*role="img"[^>]*aria-labelledby=/, `${name} svg is not role="img" with aria-labelledby`);
-    assert.match(source, /<title id=/, `${name} has no <title>`);
-    assert.match(source, /<desc id=/, `${name} has no <desc>`);
+    assert.match(source, /<svg[^>]*aria-hidden="true"/, `${name} svg is not aria-hidden`);
+    assert.ok(!/role="img"|<desc/.test(source), `${name} svg still exposes role="img" or <desc>`);
+    assert.match(source, /className="visually-hidden"/, `${name} has no visually hidden caption`);
   }
-  assert.ok((bundle.match(/role:"img"/g) ?? []).length >= 2, "role=img diagrams missing from the bundle");
+  const list = sharedSource.slice(sharedSource.indexOf('<ol className="step-list">'));
+  assert.ok(!list.includes("aria-current"), "step list items still carry aria-current");
+});
+
+test("frame keeps its marginalia, frame counter and original hint beside the Next button", () => {
+  assert.match(html, /class="codex-note note-a"/, "note-a missing");
+  assert.match(html, /class="codex-note note-b">studio del moto</, "note-b missing");
+  assert.match(html, /class="frame-foot"><button type="button" class="next-reel"[\s\S]*?<p class="frame-counter">/, "Next button and frame counter missing from .frame-foot");
+  assert.match(html, /Folio <!-- -->01<!-- --> · Study <!-- -->01/, "frame counter text missing");
+  assert.match(html, /Select a mechanism or use arrow keys/, "bottom-bar hint missing");
+  assert.match(pageSource, /classList\.contains\("next-reel"\)/, "arrow keys do not work after clicking Next");
+});
+
+test("auto-play is not paused by hover", () => {
+  assert.ok(!stepperSource.includes("pointerenter"), "useStepper pauses on pointerenter");
+  assert.match(stepperSource, /addEventListener\("pointerdown", pause\)/);
 });
 
 const stats = [...content.matchAll(/\{\s*value:\s*(\d+),(?:\s*suffix:\s*"([^"]*)",)?\s*label:\s*"([^"]+)"\s*\}/g)].map(([, value, suffix, label]) => ({ value: Number(value), suffix: suffix ?? "", label }));
@@ -236,6 +253,9 @@ test("every Proof number has a source comment and ships in the bundle", () => {
   const block = content.slice(content.indexOf("export const stats"), content.indexOf("export const statsNote"));
   assert.equal((block.match(/\/\/ source:/g) ?? []).length, 6, "each stat needs its own // source: comment");
   assert.deepEqual(stats.map((s) => s.label), ["Commits", "Merged pull requests", "Postgres tables", "Row-level security policies", "SQL functions", "Automated tests"]);
+  // Verified totals: merges across all four projects (61 + 67 + 0 + 8); tests are test cases only (367 + 194 + 38 + 34 = 633).
+  assert.deepEqual(stats.map((s) => `${s.value}${s.suffix}`), ["391", "136", "42", "61", "74", "600+"]);
+  assert.match(content, /plus 214 database assertions \(pgTAP\)/, "the pgTAP assertions are not named in the footnote");
   for (const { value, suffix, label } of stats) {
     const shipped = bundle.match(new RegExp(`value:(\\d+),(?:suffix:"([^"]*)",)?label:"${label}"`));
     assert.ok(shipped, `${label} missing from the bundle`);
