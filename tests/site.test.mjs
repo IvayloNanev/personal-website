@@ -47,14 +47,13 @@ test("every reel button has an accessible name", () => {
   for (const button of buttons) assert.match(button, /aria-label="[^"]+"/);
 });
 
-const projectTitles = ["SyncFlow", "Pulse Studio", "Six Days", "Sales Report Assistant", "Vintage Unit Converter"];
+const projectTitles = ["SyncFlow", "Pulse Studio", "Six Days", "Sales Report Assistant"];
 const liveUrls = ["https://syncflow-one.vercel.app", "https://pulse-studio-nyc.vercel.app"];
 const codeUrls = [
   "https://github.com/IvayloNanev/syncflow",
   "https://github.com/IvayloNanev/Pulse-Studio",
   "https://github.com/IvayloNanev/closure-to-reopening-navigator",
   "https://github.com/IvayloNanev/sales-coordinator-project",
-  "https://github.com/IvayloNanev/vintage-unit-converter",
 ];
 
 test("project titles appear in the built bundle in the expected order", () => {
@@ -109,12 +108,16 @@ function walkSource(dir) {
   });
 }
 
-test("old template text and removed content are gone", () => {
-  const appDir = new URL("../app/", import.meta.url).pathname;
-  const appSource = walkSource(appDir).filter((file) => /\.(tsx?|css|mjs|js)$/.test(file)).map(read).join("\n");
-  assert.ok(!appSource.includes("GSAP"), "app/ source still mentions GSAP");
-  for (const banned of ["ethannanev@gmail.com", "Starter Project", "GSAP", "Coffee Shop"]) {
-    assert.ok(!allText.includes(banned), `dist still contains "${banned}"`);
+// The personal address is assembled here so it never appears literally in the repository.
+const personalEmail = ["ethannanev", "gmail.com"].join("@");
+const banned = [personalEmail, "Vintage Unit Converter", "Hangman", "66 functions", "median about six days", "GSAP", "Starter Project", "Coffee Shop"];
+const appDir = new URL("../app/", import.meta.url).pathname;
+const appSource = walkSource(appDir).filter((file) => /\.(tsx?|css|mjs|js)$/.test(file)).map(read).join("\n");
+
+test("old template text, removed projects and retired claims are gone", () => {
+  for (const phrase of banned) {
+    assert.ok(!allText.includes(phrase), `dist still contains "${phrase}"`);
+    assert.ok(!appSource.includes(phrase), `app/ source still contains "${phrase}"`);
   }
 });
 
@@ -139,6 +142,9 @@ test("reduced motion turns off chapter transitions and the intro", () => {
   assert.ok(reduced.length > 0, "no prefers-reduced-motion block in built CSS");
   assert.match(reduced, /\.chapter\[data-state/, "reduced-motion block does not cover [data-state] chapters");
   assert.match(reduced, /\.intro\b/, "reduced-motion block does not cover the intro");
+  for (const name of ["gear", "stratum", "ink-counter", "plate"]) {
+    assert.match(reduced, new RegExp(`\\.${name}(?![\\w-])`), `reduced-motion block does not cover .${name}`);
+  }
 });
 
 test("globals.css keeps colours in tokens and uses the heading font variable", () => {
@@ -176,6 +182,8 @@ test("chapter labels and reel buttons match the reel list in app/content.ts", ()
 
 const css = readFileSync(new URL("../app/globals.css", import.meta.url), "utf8");
 const pageSource = readFileSync(new URL("../app/page.tsx", import.meta.url), "utf8");
+const sharedSource = readFileSync(new URL("../app/chapters/shared.tsx", import.meta.url), "utf8");
+const stepperSource = readFileSync(new URL("../app/motion/useStepper.ts", import.meta.url), "utf8");
 const hookSource = readFileSync(new URL("../app/useReelTransition.ts", import.meta.url), "utf8");
 const msToken = (name) => {
   const match = css.match(new RegExp(`--${name}:\\s*(\\d+)ms`));
@@ -193,25 +201,65 @@ test("--dur-exit matches the exit time the hook waits for", () => {
 });
 
 test("the longest chapter change finishes within 700ms", () => {
-  const maxStep = Number(pageSource.match(/Math\.min\(n,\s*(\d+)\)/)?.[1]);
-  assert.ok(maxStep > 0, "stagger cap not found in page.tsx");
+  const maxStep = Number(sharedSource.match(/Math\.min\(n,\s*(\d+)\)/)?.[1]);
+  assert.ok(maxStep > 0, "stagger cap not found in app/chapters/shared.tsx");
   const total = msToken("enter-delay") + maxStep * msToken("stagger") + msToken("dur-enter");
   assert.ok(total <= 700, `longest change is ${total}ms`);
   assert.ok(msToken("dur-exit") <= 700, "exit is longer than 700ms");
 });
 
-test("intro overlay and carousel controls are built", () => {
+test("intro overlay, next-reel button and diagram step controls are built", () => {
   assert.match(html, /<div class="intro" aria-hidden="true">/, "aria-hidden .intro missing from index.html");
-  // Selected Work is not the first chapter, so its controls are in the client bundle.
-  for (const name of ["Previous project", "Next project"]) {
-    const control = bundle.match(new RegExp(`"aria-controls":"project-carousel","aria-label":"${name}","aria-disabled":`));
-    assert.ok(control, `${name} button (with aria-disabled) missing from the bundle`);
+  assert.match(html, /class="next-reel"[^>]*>Next: <!-- -->Proof/, "Next: button missing from the first chapter");
+  assert.ok(bundle.includes("Back to start"), "last reel's Back to start button missing");
+  // SyncFlow and Pulse Studio are not the first chapter, so their controls are in the client bundle.
+  for (const name of ["Previous step", "Next step"]) {
+    assert.match(bundle, new RegExp(`"aria-label":"${name}","aria-disabled":`), `${name} button (with aria-disabled) missing from the bundle`);
   }
-  assert.ok(!/"aria-label":"(Previous|Next) project",disabled:/.test(bundle), "carousel buttons use the disabled attribute");
+  assert.ok(!/"aria-label":"(Previous|Next) step",disabled:/.test(bundle), "step buttons use the disabled attribute");
+});
+
+test("diagrams are labelled images with a title and description", () => {
+  for (const name of ["GearTrain", "Section"]) {
+    const source = readFileSync(new URL(`../app/diagrams/${name}.tsx`, import.meta.url), "utf8");
+    assert.match(source, /<svg[^>]*role="img"[^>]*aria-labelledby=/, `${name} svg is not role="img" with aria-labelledby`);
+    assert.match(source, /<title id=/, `${name} has no <title>`);
+    assert.match(source, /<desc id=/, `${name} has no <desc>`);
+  }
+  assert.ok((bundle.match(/role:"img"/g) ?? []).length >= 2, "role=img diagrams missing from the bundle");
+});
+
+const stats = [...content.matchAll(/\{\s*value:\s*(\d+),(?:\s*suffix:\s*"([^"]*)",)?\s*label:\s*"([^"]+)"\s*\}/g)].map(([, value, suffix, label]) => ({ value: Number(value), suffix: suffix ?? "", label }));
+
+test("every Proof number has a source comment and ships in the bundle", () => {
+  assert.equal(stats.length, 6, "could not read six stats from app/content.ts");
+  const block = content.slice(content.indexOf("export const stats"), content.indexOf("export const statsNote"));
+  assert.equal((block.match(/\/\/ source:/g) ?? []).length, 6, "each stat needs its own // source: comment");
+  assert.deepEqual(stats.map((s) => s.label), ["Commits", "Merged pull requests", "Postgres tables", "Row-level security policies", "SQL functions", "Automated tests"]);
+  for (const { value, suffix, label } of stats) {
+    const shipped = bundle.match(new RegExp(`value:(\\d+),(?:suffix:"([^"]*)",)?label:"${label}"`));
+    assert.ok(shipped, `${label} missing from the bundle`);
+    assert.equal(Number(shipped[1]), value, `${label}: bundle and app/content.ts differ`);
+    assert.equal(shipped[2] ?? "", suffix, `${label}: suffix differs`);
+  }
+});
+
+test("diagram timing: auto-play waits for the chapter and never outruns the ink", () => {
+  const interval = Number(stepperSource.match(/STEP_INTERVAL_MS\s*=\s*(\d+)/)?.[1]);
+  const settled = Number(stepperSource.match(/CHAPTER_SETTLED_MS\s*=\s*(\d+)/)?.[1]);
+  assert.ok(interval >= msToken("dur-ink"), `step interval ${interval}ms is shorter than --dur-ink`);
+  assert.equal(settled, msToken("beat"), "CHAPTER_SETTLED_MS differs from --beat");
+  // The chapter itself has settled (enter delay + enter) before the first step lights.
+  assert.ok(settled >= msToken("enter-delay") + msToken("dur-enter"), "diagrams start before the chapter has settled");
+});
+
+test("the stepper reads the reduced-motion preference", () => {
+  assert.match(stepperSource, /matchMedia\(REDUCED_QUERY\)/, "useStepper does not call matchMedia");
+  assert.match(stepperSource, /\(prefers-reduced-motion: reduce\)/, "useStepper does not query prefers-reduced-motion");
 });
 
 test("no animation library dependency", () => {
   const pkg = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8"));
   const deps = { ...pkg.dependencies, ...pkg.devDependencies };
-  for (const name of ["gsap", "motion", "framer-motion"]) assert.ok(!(name in deps), `${name} is a dependency`);
+  for (const name of ["gsap", "motion", "framer-motion", "lenis", "@studio-freight/lenis"]) assert.ok(!(name in deps), `${name} is a dependency`);
 });
