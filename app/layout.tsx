@@ -4,7 +4,7 @@ import "./globals.css";
 import { SITE_URL } from "./site";
 const title = "Ivaylo Nanev — AI Product Designer & Software Engineer";
 const description =
-  "Portfolio of Ivaylo Nanev. Projects include SyncFlow, Pulse Studio, Six Days and a sales report tool, built with Next.js, TypeScript, Supabase and the Claude API.";
+  "Portfolio of Ivaylo Nanev, who designs the interface and builds what runs behind it: Postgres and Supabase backends with row-level security, Claude-powered pipelines and the tests around them. Projects include SyncFlow, Pulse Studio, Six Days and Sales Report Assistant.";
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),

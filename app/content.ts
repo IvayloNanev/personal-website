@@ -1,109 +1,225 @@
 // Site content. Edit this file to change what the reels display.
-// Project descriptions are based on each project's own README or source code.
+// Every number carries a `// source:` comment naming the repository and the
+// command that produced it (run on each project's default branch, December 2026).
 
-export type ReelKey = "opening" | "builder" | "bring" | "work" | "process" | "capabilities" | "contact";
+export type ReelKey = "opening" | "proof" | "syncflow" | "pulse" | "more" | "toolkit" | "contact";
 
 /** `subtitle` is shown after the label on the chapter heading only. */
 export const reels: { key: ReelKey; number: string; label: string; subtitle?: string }[] = [
   { key: "opening", number: "01", label: "About", subtitle: "2026" },
-  { key: "process", number: "02", label: "My Process" },
-  { key: "bring", number: "03", label: "What I Bring" },
-  { key: "builder", number: "04", label: "The Builder" },
-  { key: "capabilities", number: "05", label: "Capabilities" },
-  { key: "work", number: "06", label: "Selected Work", subtitle: "Five Studies" },
+  { key: "proof", number: "02", label: "Proof" },
+  { key: "syncflow", number: "03", label: "SyncFlow" },
+  { key: "pulse", number: "04", label: "Pulse Studio" },
+  { key: "more", number: "05", label: "More Work" },
+  { key: "toolkit", number: "06", label: "Toolkit" },
   { key: "contact", number: "07", label: "Contact", subtitle: "Final Frame" },
 ];
 
+export const about = {
+  name: "Ivaylo Nanev",
+  builder: "I design the interface, then build what runs behind it: APIs, databases, AI pipelines and the tests that hold them.",
+};
+
+export type Stat = { value: number; suffix?: string; label: string };
+
+/** The Proof ledger. Counts cover SyncFlow, Pulse Studio, Six Days and Sales Report Assistant. */
+export const stats: Stat[] = [
+  // source: `git log --no-merges --format=%an` on each default branch, counting the author names
+  // Ivaylo Nanev, Dr. Ivaylo Nanev and Ethan Nanev: SyncFlow 124 + Pulse Studio 123 + Six Days 44 + Sales Report Assistant 100 = 391
+  { value: 391, label: "Commits" },
+  // source: `git log --format=%s | grep -c '^Merge pull request'`: SyncFlow 61 + Pulse Studio 67 = 128
+  { value: 128, label: "Merged pull requests" },
+  // source: unique CREATE TABLE names, minus drops: SyncFlow db/*.sql 14 + Pulse Studio supabase/migrations 28 = 42
+  { value: 42, label: "Postgres tables" },
+  // source: CREATE POLICY replayed in migration order, minus DROP POLICY: SyncFlow 13 + Pulse Studio 48 (75 created, 28 dropped, 1 re-created) = 61
+  { value: 61, label: "Row-level security policies" },
+  // source: unique CREATE (OR REPLACE) FUNCTION names, minus drops: SyncFlow 14 + Pulse Studio 60 = 74
+  { value: 74, label: "SQL functions" },
+  // source: SyncFlow `node --test` 367 + Pulse Studio pgTAP plan() total 214 + Pulse Studio `playwright test --list` 195 minus 1 skipped = 194
+  // + Six Days `node --test` 38 + Sales Report Assistant `node --test` 31 and pytest 3 = 847, shown rounded down
+  { value: 800, suffix: "+", label: "Automated tests" },
+];
+
+export const statsNote = "Across SyncFlow, Pulse Studio, Six Days and Sales Report Assistant. Team projects include teammates' work.";
+
 export type Project = {
   title: string;
-  category: string;
-  description: string;
-  technologies: string;
-  /** What Ivaylo did on the project. Only facts stated in the project's repository. */
-  contribution?: string;
-  /** Credit line, e.g. "Built with Mosiah James". */
-  collaborators?: string;
+  kicker?: string;
+  line: string;
   liveUrl?: string;
   codeUrl?: string;
-  image?: { src: string; alt: string; width: number; height: number };
 };
 
 export const projects: Project[] = [
   {
     title: "SyncFlow",
-    category: "AI Product • Full-Stack",
-    description:
-      "Helps sync licensing coordinators turn client emails into cases: it extracts licensing details, flags missing or conflicting information, and drafts follow-ups. Drafts are never sent automatically; a person reviews every one.",
-    technologies: "Next.js • React • TypeScript • Supabase • Claude API • Vercel Workflow • Resend",
-    collaborators: "Built with Mosiah James",
+    // source: first and last commit dates on syncflow main (2026-11-03, 2026-11-23); co-author Mosiah James in git log
+    kicker: "Nov 3–23, 2026 · Built with Mosiah James",
+    line: "Turns music sync-licensing client emails into licensing briefs, follow-up drafts and internal escalations. A person approves every draft.",
     liveUrl: "https://syncflow-one.vercel.app",
     codeUrl: "https://github.com/IvayloNanev/syncflow",
   },
   {
     title: "Pulse Studio",
-    category: "Full-Stack • Data",
-    description:
-      "One Next.js app for a membership studio, built as four connected products: member booking, staff scheduling and attendance, member support, and staff-reviewed re-engagement. Backed by Supabase and a reproducible synthetic dataset.",
-    technologies: "Next.js • React • TypeScript • Tailwind CSS • Supabase • Playwright",
-    contribution: "Co-developed the schema, business rules and synthetic dataset",
-    collaborators: "Team project",
+    // source: first and last commit dates on Pulse-Studio main (2026-08-22, 2026-08-27); 67 "Merge pull request" commits
+    kicker: "Aug 22–27, 2026 · six days · 67 merged PRs · team project",
+    line: "Four connected products — member booking, staff scheduling, a member support assistant and re-engagement outreach — on one Supabase database.",
     liveUrl: "https://pulse-studio-nyc.vercel.app",
     codeUrl: "https://github.com/IvayloNanev/Pulse-Studio",
   },
   {
     title: "Six Days",
-    category: "Data Visualization",
-    description:
-      "Visualizes NYC restaurant closures and recorded reopenings from the city's restaurant inspection data on NYC Open Data: reopening rate, median days to reopen, and the violation codes most often present at closure.",
-    technologies: "Next.js • React • TypeScript • NYC Open Data",
+    line: "How fast NYC restaurants reopen after a health closure, recalculated live from city records.",
     codeUrl: "https://github.com/IvayloNanev/closure-to-reopening-navigator",
   },
   {
     title: "Sales Report Assistant",
-    category: "Data Tool • Front-End",
-    description:
-      "Combines weekly CSV files from several stores, flags missing values, invalid quantities and duplicate orders, and produces a printable weekly report. Uploaded data stays in the browser.",
-    technologies: "React • Next.js • JavaScript • Python • pandas",
+    line: "Weekly CSVs from many stores become one validated report; the data never leaves the browser.",
     codeUrl: "https://github.com/IvayloNanev/sales-coordinator-project",
   },
+];
+
+export type Step = { title: string; detail: string };
+
+/** SyncFlow, drawn as a gear train: one wheel per step. */
+export const syncflowSteps: Step[] = [
+  // source: syncflow app/api/webhooks/resend/route.ts (resend.webhooks.verify with svix-id/-timestamp/-signature)
+  { title: "Email arrives", detail: "Resend inbound webhook; the svix signature is verified before anything runs." },
+  // source: syncflow workflows/ai.ts ("use workflow"), docs/durable-ai.md (checkpointed steps replay on recovery)
+  { title: "Durable run", detail: "Each case runs as a Vercel Workflow: checkpointed and resumable." },
+  // source: syncflow agents/{intake,follow-up,review,priority,internal}; tool_choice + strict input_schema; *_PROMPT_VERSION; ajv in package.json
+  { title: "Agents", detail: "Claude intake, follow-up, review, priority and internal agents; structured tool outputs, versioned prompts, Ajv JSON-Schema contracts." },
+  // source: syncflow db/ai-usage.sql syncflow_reserve_ai_usage (advisory lock), called from server/ai-usage.js; evaluation/security/attacks.js, evaluation/adversarial
+  { title: "Guardrails", detail: "AI budget reserved atomically in Postgres before any paid model call; prompt-injection defenses probed with an adversarial attack set." },
+  // source: syncflow db/*.sql: 14 CREATE TABLE, 14 ENABLE ROW LEVEL SECURITY, 13 CREATE POLICY, 14 functions; shared-schema.sql compare-and-swap; check-shared-isolation.sql
+  { title: "Data", detail: "14 tables, all with row-level security; 13 policies; 14 SQL functions; compare-and-swap RPCs; a workspace isolation audit." },
+  // source: syncflow README.md ("Drafts are never sent automatically"); intake facts carry evidence for human review
+  { title: "A person decides", detail: "Drafts are never sent without a person; extracted facts keep their source evidence." },
+];
+
+// source: syncflow `node --test tests/*.test.js lib/*.test.js` → "# tests 367"; ls evaluation/held-out | wc -l → 20; .github/workflows run steps
+export const syncflowProof = "367 tests · 20 held-out evaluation cases · CI runs tests, smoke, eval integrity, lint, typecheck, build";
+
+export const syncflowImage = {
+  src: "/work/syncflow-case-review.webp",
+  srcSmall: "/work/syncflow-case-review-800.webp", // source: 800w variant of the same file
+  width: 1600, // source: `file public/work/syncflow-case-review.webp` → 1600x867
+  height: 867,
+  alt: "SyncFlow case review screen with synthetic case data",
+  caption: "Coordinator case review (synthetic case)",
+};
+
+/** Pulse Studio, drawn as a cross-section: one stratum per step, top to bottom. */
+export const pulseLayers: Step[] = [
+  { title: "Products", detail: "Four apps: member booking, staff scheduling and attendance, a member support assistant and re-engagement outreach." },
+  // source: Pulse-Studio supabase/migrations: 60 unique functions, 6 CREATE TRIGGER; security definer on book_class_session, member_waitlist_position,
+  // record_attendance, send_outreach; consume_product_c_assistant_quota (20260824041000_add_product_c_assistant_rate_limits.sql)
+  { title: "Rules", detail: "60 SQL functions and 6 triggers. Security-definer RPCs for booking, waitlist, attendance and outreach; assistant rate limits enforced in Postgres." },
+  // source: ls supabase/migrations | wc -l → 60; 28 tables, all with row-level security; 48 policies after drops
+  { title: "Data", detail: "60 migrations, 28 tables, all with row-level security, and 48 policies." },
+  // source: manifests/generation_summary.json valid rows sum 43,371 (24,032 reservations, 16,806 attendance, 1,185 sessions), intentional_error_count 12;
+  // pgTAP plan() total 214; playwright --list 195 incl. 1 skipped; 23 verify_*.mjs run steps in .github/workflows
+  { title: "Proof", detail: "43,371 seeded rows (24,032 reservations, 16,806 attendance records, 1,185 sessions); an independent verifier with 12 deliberately invalid fixtures; 214 pgTAP assertions; 194 Playwright tests; 23 dataset verifiers in CI." },
+];
+
+// source: Pulse-Studio `git log --no-merges --format=%an | sort | uniq -c` → 123 of 127 by Ivaylo's identities;
+// supabase/tests/database: 6 of 9 files created by Ashley Merejildo (3) and Reymundo Bermejo (3); commits 15aa792, e4103c6
+export const pulseCredit = "123 of 127 non-merge commits mine. Six of the nine pgTAP suites by Ashley Merejildo and Reymundo Bermejo; Reymundo also built Product B session safeguards, shared-security hardening and their end-to-end tests.";
+
+export type Plate = { name: string; line: string; points: string[]; links: { label: string; url: string }[] };
+
+export const moreWork: Plate[] = [
   {
-    title: "Vintage Unit Converter",
-    category: "Front-End Development",
-    description:
-      "A vintage dashboard-styled converter for distance, temperature and weight, with a unit swap button and the conversion rate shown below the result.",
-    technologies: "HTML • CSS • JavaScript",
-    codeUrl: "https://github.com/IvayloNanev/vintage-unit-converter",
+    name: projects[2].title,
+    line: projects[2].line,
+    points: [
+      // source: closure-to-reopening-navigator lib/navigator-data.ts ($offset paging, AbortSignal.timeout(10000))
+      "Open Data paging with a 10s timeout",
+      // source: revalidate 21600, "stale-while-revalidate=86400", pendingNavigator promise
+      "6-hour revalidate with stale-while-revalidate and in-flight de-duplication",
+      // source: lib/closure-analysis.ts groupInspectionRows; test "a re-closure replaces the active interval start"
+      "Duplicate rows grouped into inspection events; a re-closure resets the clock",
+      // source: `node --experimental-strip-types --test tests/*.test.mjs` → "# tests 38"
+      "38 tests",
+    ],
+    links: [{ label: "Code", url: "https://github.com/IvayloNanev/closure-to-reopening-navigator" }],
+  },
+  {
+    name: projects[3].title,
+    line: projects[3].line,
+    points: [
+      // source: sales-coordinator-project README.md ("excludes invalid records"), lib/sales.js invalidRecords
+      "Invalid rows excluded and listed, never silently fixed",
+      // source: lib/sales.js recordIdentity: "Duplicate sales row; first valid occurrence kept"; README sample "One order number duplicated across two files"
+      "Duplicates across files caught; the first valid row is kept",
+      // source: `python scripts/validate_sales_data_manager.py` → "Validation passed" on data/sample-superstore.csv (9,994 rows)
+      "pandas port validated on 9,994 rows",
+      // source: `node --test tests/*.test.mjs` → 31, `pytest tests/test_sales_data_manager.py` → 3
+      "34 tests",
+    ],
+    links: [{ label: "Code", url: "https://github.com/IvayloNanev/sales-coordinator-project" }],
+  },
+  {
+    name: "Fixes in the open",
+    line: "On my forks, not merged upstream.",
+    points: [
+      // source: `git ls-remote https://github.com/IvayloNanev/excalidraw` → four codex/* branches, one commit each by Ivaylo Nanev
+      "Excalidraw: shape-picker position on first render",
+      "Excalidraw: formatting-panel flicker between clicks",
+      "Excalidraw: localized toast dismiss label",
+      "Excalidraw: numeric CSV chart headers, with tests",
+      // source: IvayloNanev/diagram-js codex/fix-association-segment-drag, test/spec/features/bendpoints/BendpointsSpec.js
+      "diagram-js: near-aligned bendpoint drag, with a test",
+    ],
+    links: [
+      { label: "excalidraw", url: "https://github.com/IvayloNanev/excalidraw" },
+      { label: "diagram-js", url: "https://github.com/IvayloNanev/diagram-js" },
+    ],
   },
 ];
 
-export const builder: [string, string][] = [
-  ["AI", "In SyncFlow, Claude reads client emails and drafts replies, but a coordinator reviews every draft and nothing is sent automatically. The model suggests; a person decides."],
-  ["Design", "I design what I build: clear forms, readable reports and layouts that hold up on small screens. The unit converter and this site are studies in visual style; the Sales Report Assistant is a study in plain, printable output."],
-  ["Product", "I start from the person doing the work (a licensing coordinator, a studio manager, a restaurant owner) and scope a first version they can use, with its limits written down."],
-];
+export type Tool = { name: string; used?: string };
 
-export const bring: [string, string][] = [
-  ["Product Thinking", "Turn a loose request into a scoped first version, and state plainly what it will not do yet."],
-  ["Practical AI", "Use language models where they save real effort, such as reading emails or drafting replies, and keep a person in charge of the result."],
-  ["Human-Centered Design", "Design around the person using the tool: what they need to see first, what can wait, and what needs their confirmation."],
-  ["Working Software", "Ship code with tests, linting and a README that someone else can follow."],
-  ["Clear Communication", "Write down decisions, limits and setup steps so teammates do not have to guess."],
-  ["Learning by Building", "Each project adds a tool, from Supabase and the Claude API to pandas and NYC Open Data, and the next one builds on it."],
-];
-
-export const processSteps: [string, string][] = [
-  ["Discover", "Start from real material: client emails, CSV exports, public records."],
-  ["Define", "State the problem in a sentence, choose the smallest useful scope and list what is out of scope."],
-  ["Design", "Sketch the flow and key screens, then check them against real examples before building."],
-  ["Build", "Build in small steps with typed code, tests and an early working deploy."],
-  ["Refine", "Fix what testing turns up, document the limits and keep iterating."],
-];
-
-export const capabilities: [string, string][] = [
-  ["AI & Product Strategy", "Claude API • OpenAI • Prompt Engineering • AI Workflows • Product Strategy"],
-  ["Front-End Development", "HTML • CSS • JavaScript • TypeScript • React • Next.js • Tailwind CSS"],
-  ["Design & Experience", "Figma • UX Research • UI Design • Prototyping • Motion Design"],
-  ["Data & Workflow", "Supabase • Python • pandas • Git • GitHub • VS Code • Codex • Agile • Documentation"],
+/** Each tool is tagged with the projects where it is used (from each repository's package.json, migrations or CI). */
+export const toolkit: { title: string; tools: Tool[] }[] = [
+  {
+    title: "Backend & data",
+    tools: [
+      { name: "Postgres / Supabase", used: "SyncFlow · Pulse Studio" },
+      { name: "Row-level security", used: "SyncFlow · Pulse Studio" },
+      { name: "SQL functions", used: "SyncFlow · Pulse Studio" },
+      { name: "Webhooks", used: "SyncFlow" },
+      { name: "Durable workflows", used: "SyncFlow" },
+    ],
+  },
+  {
+    title: "AI systems",
+    tools: [
+      { name: "Claude API", used: "SyncFlow" },
+      { name: "Structured outputs", used: "SyncFlow" },
+      { name: "JSON-Schema contracts", used: "SyncFlow" },
+      { name: "Evaluation sets", used: "SyncFlow" },
+    ],
+  },
+  {
+    title: "Front end & design",
+    tools: [
+      { name: "Next.js", used: "all four projects" },
+      { name: "React", used: "all four projects" },
+      { name: "TypeScript", used: "all four projects" },
+      { name: "Tailwind CSS", used: "Pulse Studio · Six Days · Sales" },
+      { name: "Figma" },
+    ],
+  },
+  {
+    title: "Quality",
+    tools: [
+      { name: "node --test", used: "SyncFlow · Six Days · Sales" },
+      { name: "pgTAP", used: "Pulse Studio" },
+      { name: "Playwright", used: "Pulse Studio" },
+      { name: "CI", used: "SyncFlow · Pulse Studio" },
+    ],
+  },
 ];
 
 export const contact = {
@@ -111,4 +227,5 @@ export const contact = {
   linkedin: "https://www.linkedin.com/in/dr-ethan-nanev-67620688/",
   github: "https://github.com/IvayloNanev",
   siteSource: "https://github.com/IvayloNanev/personal-website",
+  availability: "Open to AI Product Development, Front-End Engineering, UX / Product Design, and Creative Technology.",
 };
