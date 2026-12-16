@@ -507,6 +507,8 @@ a:is(:hover, :focus-visible) .link-arrow { transform: translate(2px, -2px); }
   .gear-train { max-height: 25cqh; }
   .section { max-height: 50cqh; }
   details.proof-line { display: block; }
+  details.proof-line { position: relative; }
+  details.proof-line[open] p { position: absolute; left: 0; right: 0; bottom: calc(100% + 6px); z-index: 4; margin: 0; padding: var(--space-2) var(--space-3); border: 1px solid var(--rule-strong); border-radius: 2px; background-color: var(--parchment-hi); box-shadow: 0 6px 18px var(--card-shadow); }
   .proof-line-open { display: none; }
   .ledger dd { font-size: clamp(2rem, .6rem + 4.6cqw, 3.5rem); }
   .work-plate { padding: var(--space-3) var(--space-4); }
