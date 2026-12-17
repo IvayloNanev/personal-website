@@ -2,8 +2,10 @@ import type { Drawing } from "./types";
 
 // Pulse Studio, drawn from its migrations and app code (IvayloNanev/Pulse-Studio, main, December 2026).
 // M = supabase/migrations/20260822150000_create_pulse_studio_schema_v2.sql. 14 of its 28 tables are drawn,
-// with 16 of the 18 foreign keys between them (the two to staff_accounts from outreach_records and
-// product_b_underbooking_decisions are left out to keep the drawing legible).
+// with 16 of the 22 foreign keys between them. The six left out, to keep the drawing legible, all point to
+// staff_accounts: four from outreach_records (created_by, approved_by, sent_by and completed_by_staff_id, M:256, :258,
+// :260, :262) and two from product_b_underbooking_decisions (created_by and resolved_by_staff_id, …underbooking.sql:64, :66).
+// "fk1" marks a one-to-one link: the key is unique (or the primary key) on the referencing side.
 
 export const pulseSchema: Drawing = {
   id: "pulse-schema",
@@ -19,7 +21,7 @@ export const pulseSchema: Drawing = {
   ],
   nodes: [
     // source: Pulse-Studio/M:38 membership_plans, :40 plan_name, :41 classes_per_month, :44-46 (4 / 8 / 12 a month)
-    { id: "membership_plans", label: "membership_plans", x: 10, y: 196, w: 136, cols: ["plan_name", "classes_per_month"],
+    { id: "membership_plans", label: "membership_plans", x: 10, y: 196, w: 146, cols: ["plan_name", "classes_per_month"],
       caption: "three plans: 4, 8 or 12 classes a month, with the price fixed by a check constraint." },
     // source: Pulse-Studio/M:50 memberships, :52 member_id, :53 plan_id, :54 status
     { id: "memberships", label: "memberships", x: 166, y: 196, w: 112, cols: ["member_id", "plan_id", "status"],
@@ -37,10 +39,10 @@ export const pulseSchema: Drawing = {
     { id: "notifications", label: "notifications", x: 160, y: 40, w: 112, group: "A", cols: ["event_type", "channel"],
       caption: "simulated messages to members: booking confirmed, promoted from the waitlist, outreach and more." },
     // source: Pulse-Studio/M:137 reservations, :142 status, :143 reserved_at
-    { id: "reservations", label: "reservations", x: 330, y: 40, w: 136, group: "A", cols: ["status", "reserved_at"],
+    { id: "reservations", label: "reservations", x: 330, y: 40, w: 128, group: "A", cols: ["status", "reserved_at"],
       caption: "a member's place in a class: confirmed, waitlisted or cancelled. One open reservation per member per class." },
     // source: Pulse-Studio/M:183 waitlist_promotions, :187 promoted_at
-    { id: "waitlist_promotions", label: "waitlist_promotions", x: 500, y: 40, w: 142, group: "A", cols: ["promoted_at"],
+    { id: "waitlist_promotions", label: "waitlist_promotions", x: 499, y: 40, w: 147, group: "A", cols: ["promoted_at"],
       caption: "when a place frees up, the first waitlisted reservation is promoted and recorded here." },
     // source: Pulse-Studio/supabase/migrations/20260823183000_add_product_c_read_only_contract.sql:6 (no foreign keys)
     { id: "product_c_policy_answers", label: "product_c_\npolicy_answers", x: 18, y: 330, w: 116, group: "C", cols: ["question", "answer", "source_section"],
@@ -55,7 +57,7 @@ export const pulseSchema: Drawing = {
     { id: "outreach_records", label: "outreach_records", x: 386, y: 402, w: 140, group: "D", cols: ["attempt_number", "status"],
       caption: "up to three outreach attempts per assessment, each approved by staff before it is sent." },
     // source: Pulse-Studio/M:191 attendance_records, :194 attendance_status
-    { id: "attendance_records", label: "attendance_records", x: 650, y: 330, w: 136, group: "B", cols: ["attendance_status"],
+    { id: "attendance_records", label: "attendance_records", x: 645, y: 330, w: 143, group: "B", cols: ["attendance_status"],
       caption: "attended or no-show, one per reservation. Corrections are kept in their own table." },
     // source: Pulse-Studio/supabase/migrations/20260825160000_add_product_b_command_center_underbooking.sql:58-61
     { id: "product_b_underbooking_decisions", label: "product_b_\nunderbooking_decisions", x: 590, y: 392, w: 192, group: "B", cols: ["action · state"],
@@ -75,19 +77,23 @@ export const pulseSchema: Drawing = {
     // source: Pulse-Studio/M:141
     { from: "reservations", to: "memberships", kind: "fk" },
     // source: Pulse-Studio/M:185
-    { from: "waitlist_promotions", to: "reservations", kind: "fk" },
+    // M:185 reservation_id … unique
+    { from: "waitlist_promotions", to: "reservations", kind: "fk1" },
     // source: Pulse-Studio/M:186
     { from: "waitlist_promotions", to: "class_sessions", kind: "fk" },
     // source: Pulse-Studio/M:188
-    { from: "waitlist_promotions", to: "notifications", kind: "fk", pts: [[571, 22], [252, 22]] },
+    // M:188 notification_id … unique
+    { from: "waitlist_promotions", to: "notifications", kind: "fk1", pts: [[572, 22], [252, 22]] },
     // source: Pulse-Studio/M:173
     { from: "notifications", to: "members", kind: "fk" },
     // source: Pulse-Studio/M:193
-    { from: "attendance_records", to: "reservations", kind: "fk", pts: [[600, 300], [600, 122], [444, 122]] },
+    // M:193 reservation_id … unique
+    { from: "attendance_records", to: "reservations", kind: "fk1", pts: [[600, 300], [600, 122], [444, 122]] },
     // source: Pulse-Studio/supabase/migrations/20260825160000_add_product_b_command_center_underbooking.sql:60
     { from: "product_b_underbooking_decisions", to: "class_sessions", kind: "fk", pts: [[618, 306]] },
     // source: Pulse-Studio/supabase/migrations/20260824041000_add_product_c_assistant_rate_limits.sql:6
-    { from: "product_c_assistant_usage", to: "members", kind: "fk", pts: [[198, 288], [326, 288]] },
+    // member_id is the primary key (…rate_limits.sql:6)
+    { from: "product_c_assistant_usage", to: "members", kind: "fk1", pts: [[198, 288], [326, 288]] },
     // source: Pulse-Studio/M:212
     { from: "risk_assessments", to: "members", kind: "fk" },
     // source: Pulse-Studio/M:248
@@ -108,7 +114,7 @@ export const pulseSchema: Drawing = {
     // source: Pulse-Studio/supabase/migrations: 28 create table, all with row-level security (content.ts stats)
     { x: 12, y: 32, text: "28 tables ·" },
     { x: 12, y: 48, text: "all row-level security" },
-    // Not drawn: outreach_records and product_b_underbooking_decisions → staff_accounts (M:256; …underbooking.sql:64).
+    // Not drawn: the six keys from outreach_records and product_b_underbooking_decisions to staff_accounts (see the top of this file).
     { x: 12, y: 66, text: "14 drawn", size: 11 },
   ],
 };

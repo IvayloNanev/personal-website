@@ -1,6 +1,11 @@
+import dynamic from "next/dynamic";
+import { useEffect } from "react";
 import { fixes, projects, type Slug } from "../content";
-import ProjectView from "./ProjectView";
 import { ChapterLabel, step, type ChapterProps } from "./shared";
+
+/** The project page and its drawings load on their own, after the first screen; the Work reel asks for them early. */
+const loadProjectView = () => import("./ProjectView");
+const ProjectView = dynamic(loadProjectView, { ssr: false });
 
 /** Small machine drawings for the plates, in the rail's stroke style. */
 const icons: Record<Slug, React.ReactNode> = {
@@ -20,9 +25,14 @@ function PlateIcon({ slug }: { slug: Slug }) {
   return <svg className="plate-icon" viewBox="0 0 100 100" aria-hidden="true">{icons[slug]}</svg>;
 }
 
-function WorkIndex({ focus, hidden }: { focus: ChapterProps["focus"]; hidden: boolean }) {
+/**
+ * The index, with the reel's label at its head: the label goes with the index, so when the zoom ends and the index
+ * is removed, the project page (already filling the stage) does not move.
+ */
+function WorkIndex({ index, focus, hidden }: { index: number; focus: ChapterProps["focus"]; hidden: boolean }) {
   return (
     <div className="work-index" aria-hidden={hidden || undefined} inert={hidden || undefined}>
+      <ChapterLabel index={index} />
       <h2 className="chapter-title" style={step(1)}>Selected work</h2>
       <p className="work-sub" style={step(1)}>Open a project to watch its schema drawn.</p>
       <ul className="work-plates" style={step(2)}>
@@ -51,15 +61,13 @@ function WorkIndex({ focus, hidden }: { focus: ChapterProps["focus"]; hidden: bo
 
 export default function Work(props: ChapterProps) {
   const { index, focus } = props;
+  useEffect(() => { loadProjectView(); }, []);
   const open = focus.project !== null;
   const zooming = focus.phase !== "open";
   return (
-    <>
-      {(!open || zooming) && <ChapterLabel index={index} />}
-      <div className="work-stage">
-        {(!open || zooming) && <WorkIndex focus={focus} hidden={open} />}
-        {open && <ProjectView key={focus.project} {...props} slug={focus.project!} />}
-      </div>
-    </>
+    <div className="work-stage">
+      {(!open || zooming) && <WorkIndex index={index} focus={focus} hidden={open} />}
+      {open && <ProjectView key={focus.project} {...props} slug={focus.project!} />}
+    </div>
   );
 }

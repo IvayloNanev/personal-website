@@ -34,6 +34,11 @@ function arrowKeysSwitchReels(element: Element | null) {
   return !element || element === document.body || element.classList.contains("reel-control") || element.classList.contains("next-reel");
 }
 
+/** While a project is open, ← / → turn to the previous / next project when focus is on the page, the project's title, the screen or the Next button (not inside a control). */
+function arrowKeysTurnProjects(element: Element | null) {
+  return !element || element === document.body || element.id === "projection-screen" || element.classList.contains("project-title") || element.classList.contains("next-reel");
+}
+
 /** Units digit of the folio number, drawn as a 1–N strip that rolls to the current value. Decorative: the text sits beside it in a visually hidden span. */
 function RollingDigit({ value }: { value: number }) {
   return (
@@ -86,6 +91,12 @@ export default function Page() {
   const beamRef = useRef<HTMLDivElement>(null);
   useDocumentPause(screenRef);
 
+  // The project page loads on its own chunk; fetch it once the first screen has settled, so a plate opens at once.
+  useEffect(() => {
+    const timer = window.setTimeout(() => { import("./chapters/ProjectView"); }, 2500);
+    return () => window.clearTimeout(timer);
+  }, []);
+
   const loadReel = useCallback((index: number) => {
     if (index === active) return false;
     reset(null);
@@ -122,9 +133,24 @@ export default function Page() {
     window.history.replaceState(null, "", hash);
   }, [active, focus.project]);
 
+  // Cycle through the Work pages in the strip's order (after Fixes in the open comes SyncFlow again).
+  const { cycle } = focus;
+  const turnProject = useCallback((dir: "prev" | "next", from: "frame" | "keys") => {
+    if (!focus.project) return;
+    const at = workItems.findIndex((item) => item.slug === focus.project);
+    const to = workItems[(at + (dir === "next" ? 1 : -1) + workItems.length) % workItems.length];
+    cycle(to.slug, dir, from);
+  }, [focus.project, cycle]);
+  const projectOpen = reels[active].key === "work" && focus.project !== null;
+
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (event.altKey || event.ctrlKey || event.metaKey) return;
+      if (event.altKey || event.ctrlKey || event.metaKey || event.defaultPrevented) return;
+      if (projectOpen && ["ArrowLeft", "ArrowRight"].includes(event.key) && arrowKeysTurnProjects(document.activeElement)) {
+        event.preventDefault();
+        turnProject(event.key === "ArrowRight" ? "next" : "prev", "keys");
+        return;
+      }
       if (!arrowKeysSwitchReels(document.activeElement)) return;
       let next: number;
       if (["ArrowDown", "ArrowRight"].includes(event.key)) next = (active + 1) % reels.length;
@@ -135,7 +161,7 @@ export default function Page() {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [active, loadReel]);
+  }, [active, loadReel, projectOpen, turnProject]);
 
   // The opening countdown runs on CSS alone (it hides itself when its 1.4s
   // animation ends); any input skips it. The overlay is also removed when that
@@ -223,6 +249,7 @@ export default function Page() {
   const study = String(active + 1).padStart(2, "0");
   const last = active === reels.length - 1;
   const next = last ? 0 : active + 1;
+  const nextProject = projectOpen ? workItems[(workItems.findIndex((item) => item.slug === focus.project) + 1) % workItems.length] : null;
 
   return (
     <main className="picture-house" ref={houseRef}>
@@ -271,8 +298,10 @@ export default function Page() {
               <div className="intro-leader"><i className="intro-hand" /><span>3</span><span>2</span><span>1</span></div>
             </div>
             <div className="frame-foot">
-              <button type="button" className="next-reel" onClick={() => loadReel(next)}>
-                {last ? <>Back to start <span aria-hidden="true">↺</span></> : <>Next: {reels[next].label} <span aria-hidden="true">→</span></>}
+              {/* While a project is open, the frame's Next turns to the next project, in the same order as the strip's. */}
+              <button type="button" className="next-reel" onClick={() => (nextProject ? turnProject("next", "frame") : loadReel(next))}>
+                {nextProject ? <>Next project: {nextProject.title} <span aria-hidden="true">→</span></>
+                  : last ? <>Back to start <span aria-hidden="true">↺</span></> : <>Next: {reels[next].label} <span aria-hidden="true">→</span></>}
               </button>
               <p className="frame-counter">
                 <span aria-hidden="true">FOLIO 0<RollingDigit value={active + 1} /> · STUDY 0<RollingDigit value={active + 1} /></span>

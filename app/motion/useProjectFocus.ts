@@ -16,8 +16,10 @@ export type ProjectFocus = {
   via: "plate" | "link" | "cycle";
   /** Direction of the last Prev / Next cut. */
   dir: "prev" | "next";
+  /** What made the last cut: the strip's Prev / Next, the frame's "Next project" button, or the arrow keys. */
+  from: "strip" | "frame" | "keys";
   open: (slug: Slug, from?: Element | null) => void;
-  cycle: (slug: Slug, dir: "prev" | "next") => void;
+  cycle: (slug: Slug, dir: "prev" | "next", from: "strip" | "frame" | "keys") => void;
   close: () => void;
   /** Leave the project at once, with no zoom (reel change, hash change). */
   reset: (slug?: Slug | null) => void;
@@ -29,7 +31,7 @@ export type ProjectFocus = {
  * With reduced motion the phases are skipped: open and close are immediate.
  */
 export function useProjectFocus(reduced: boolean): ProjectFocus {
-  const [state, setState] = useState<{ project: Slug | null; phase: FocusPhase; rect: Rect | null; via: ProjectFocus["via"]; dir: ProjectFocus["dir"] }>({ project: null, phase: "open", rect: null, via: "link", dir: "next" });
+  const [state, setState] = useState<{ project: Slug | null; phase: FocusPhase; rect: Rect | null; via: ProjectFocus["via"]; dir: ProjectFocus["dir"]; from: ProjectFocus["from"] }>({ project: null, phase: "open", rect: null, via: "link", dir: "next", from: "strip" });
   const timer = useRef<number | undefined>(undefined);
 
   const open = useCallback((slug: Slug, from?: Element | null) => {
@@ -37,16 +39,16 @@ export function useProjectFocus(reduced: boolean): ProjectFocus {
     const box = from?.getBoundingClientRect();
     const rect = box ? { left: box.left, top: box.top, width: box.width, height: box.height } : null;
     if (reduced || !rect) {
-      setState({ project: slug, phase: "open", rect, via: rect ? "plate" : "link", dir: "next" });
+      setState({ project: slug, phase: "open", rect, via: rect ? "plate" : "link", dir: "next", from: "strip" });
       return;
     }
-    setState({ project: slug, phase: "focusing", rect, via: "plate", dir: "next" });
+    setState({ project: slug, phase: "focusing", rect, via: "plate", dir: "next", from: "strip" });
     timer.current = window.setTimeout(() => setState((s) => ({ ...s, phase: "open" })), ZOOM_IN_MS);
   }, [reduced]);
 
-  const cycle = useCallback((slug: Slug, dir: "prev" | "next") => {
+  const cycle = useCallback((slug: Slug, dir: "prev" | "next", from: ProjectFocus["from"]) => {
     window.clearTimeout(timer.current);
-    setState({ project: slug, phase: "open", rect: null, via: "cycle", dir });
+    setState({ project: slug, phase: "open", rect: null, via: "cycle", dir, from });
   }, []);
 
   const close = useCallback(() => {
@@ -61,7 +63,7 @@ export function useProjectFocus(reduced: boolean): ProjectFocus {
 
   const reset = useCallback((slug: Slug | null = null) => {
     window.clearTimeout(timer.current);
-    setState({ project: slug, phase: "open", rect: null, via: "link", dir: "next" });
+    setState({ project: slug, phase: "open", rect: null, via: "link", dir: "next", from: "strip" });
   }, []);
 
   useEffect(() => () => window.clearTimeout(timer.current), []);

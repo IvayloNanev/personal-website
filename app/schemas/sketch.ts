@@ -98,6 +98,11 @@ export function oneMark(x: number, y: number, ux: number, uy: number, rand: Rand
   return line(px + nx * 5, py + ny * 5, px - nx * 5, py - ny * 5, rand, 0.3);
 }
 
+/** One-to-one mark: two short bars across the line, 6 and 10 units out. */
+export function oneOneMark(x: number, y: number, ux: number, uy: number, rand: Rand) {
+  return oneMark(x, y, ux, uy, rand) + oneMark(x + ux * 4, y + uy * 4, ux, uy, rand);
+}
+
 /** Open arrowhead at (x, y) for a line travelling in the direction (ux, uy). */
 export function arrowhead(x: number, y: number, ux: number, uy: number, rand: Rand) {
   const nx = -uy;

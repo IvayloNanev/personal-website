@@ -1,5 +1,6 @@
 // Checks the static export in dist/. Run with `npm test` (builds first).
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { gzipSync } from "node:zlib";
 import { join } from "node:path";
@@ -109,14 +110,28 @@ function walkSource(dir) {
   });
 }
 
-// The personal address is assembled here so it never appears literally in the repository.
-const personalEmail = ["ethannanev", "gmail.com"].join("@");
-// Demo-account migration names and instructor names from the project repositories must never ship;
-// like the address above, they are assembled here so they do not appear literally in this repository.
-const sensitive = [["add", "ethan", "demo", "member"], ["provision", "ivaylo", "demo", "staff"], ["instructor", "name"]].map((parts) => parts.join("_"));
-const banned = [personalEmail, ...sensitive, "Vintage Unit Converter", "Hangman", "66 functions", "median about six days", "GSAP", "Starter Project", "Coffee Shop"];
+const banned = ["Vintage Unit Converter", "Hangman", "66 functions", "median about six days", "GSAP", "Starter Project", "Coffee Shop"];
 const appDir = new URL("../app/", import.meta.url).pathname;
 const appSource = walkSource(appDir).filter((file) => /\.(tsx?|css|mjs|js)$/.test(file)).map(read).join("\n");
+
+// A personal address and some names from the project repositories (demo-account migrations, instructors) must never
+// ship. They are known here only by their SHA-256 digests, so they appear nowhere in this repository.
+const sha256 = (text) => createHash("sha256").update(text).digest("hex");
+const bannedEmailDigests = new Set(["d428a617b2752dc1ac6be35eed1c199b7e9a0b9a61b760d762e43bf68cc332ab"]);
+const bannedNameDigests = new Set([
+  "bc21846b6a32daf66444f674f1c2b0ff0c847cf017e5bdcee6817adf2973819d",
+  "9fad08a8b29f7b86dad65b3ee09f58e2002e15bec800eb9cdfc9e5e1b8fb735a",
+  "58df1b386a3f905ff69c39d8f635911d89910accefc631a7c513a1d8d55e3937",
+]);
+
+test("no banned address or name ships, checked by digest", () => {
+  for (const [where, text] of [["dist", allText], ["app/ source", appSource]]) {
+    const emails = new Set(text.match(/[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g) ?? []);
+    for (const email of emails) assert.ok(!bannedEmailDigests.has(sha256(email.toLowerCase())), `${where} contains a banned address`);
+    const names = new Set(text.match(/[A-Za-z][A-Za-z0-9_]{5,}/g) ?? []);
+    for (const name of names) assert.ok(!bannedNameDigests.has(sha256(name.toLowerCase())), `${where} contains a banned name`);
+  }
+});
 
 test("old template text, removed projects and retired claims are gone", () => {
   for (const phrase of banned) {
@@ -218,6 +233,10 @@ test("intro overlay and the frame's Next button are built", () => {
   assert.match(html, /<div class="intro" aria-hidden="true">/, "aria-hidden .intro missing from index.html");
   assert.match(html, /class="next-reel"[^>]*>Next: <!-- -->Work/, "Next: Work button missing from the first chapter");
   assert.ok(bundle.includes("Back to start"), "last reel's Back to start button missing");
+  // While a project is open, the same button reads "Next project: <title> →" and turns to the next project.
+  assert.ok(bundle.includes("Next project: "), "the Next button's project label is missing from the bundle");
+  assert.match(pageSource, /turnProject\("next", "frame"\)/, "the Next button does not turn to the next project");
+  assert.match(pageSource, /arrowKeysTurnProjects/, "arrow keys do not turn projects while one is open");
 });
 
 test("drawings are hidden from assistive technology; buttons and Read as text carry their content", () => {
@@ -295,7 +314,7 @@ function drawingsOf(source) {
     const nodes = [...nodesBlock.matchAll(/\{ id: "([^"]+)"/g)].map((m) => m[1]);
     const captions = (nodesBlock.match(/caption: "[^"]+"/g) ?? []).length;
     const edgesBlock = body.slice(body.indexOf("edges: ["), body.indexOf("notes: ["));
-    const edges = [...edgesBlock.matchAll(/\{ from: "([^"]+)", to: "([^"]+)", kind: "(fk|flow)"/g)].map(([, from, to, kind]) => ({ from, to, kind }));
+    const edges = [...edgesBlock.matchAll(/\{ from: "([^"]+)", to: "([^"]+)", kind: "(fk1?|flow)"/g)].map(([, from, to, kind]) => ({ from, to, kind }));
     return { name: match[1], nodes, captions, edges };
   });
 }
@@ -319,7 +338,11 @@ test("schema data: ids are unique, every edge joins two drawn nodes, every node 
   const byName = Object.fromEntries(all.map((d) => [d.name, d]));
   assert.deepEqual([byName.syncflowSchema.nodes.length, byName.syncflowSchema.edges.length], [10, 11]);
   assert.deepEqual([byName.pulseSchema.nodes.length, byName.pulseSchema.edges.length], [14, 16]);
-  assert.ok(byName.syncflowSchema.edges.every((e) => e.kind === "fk") && byName.pulseSchema.edges.every((e) => e.kind === "fk"));
+  assert.ok(byName.syncflowSchema.edges.every((e) => e.kind.startsWith("fk")) && byName.pulseSchema.edges.every((e) => e.kind.startsWith("fk")));
+  // One-to-one keys (unique or primary key on the referencing side, checked in the SQL) are drawn without a crow's foot.
+  const oneToOne = (d) => d.edges.filter((e) => e.kind === "fk1").map((e) => `${e.from}>${e.to}`);
+  assert.deepEqual(oneToOne(byName.syncflowSchema), ["briefings>workspaces", "internal_queue>requests"]);
+  assert.deepEqual(oneToOne(byName.pulseSchema), ["waitlist_promotions>reservations", "waitlist_promotions>notifications", "attendance_records>reservations", "product_c_assistant_usage>members"]);
   // Pulse Studio's flow has no arrow from Staff (B) to Outreach (D).
   const pulseFlow = byName.pulseFlow;
   const lane = (id) => pulseFlow.nodes.includes(id) ? id : null;

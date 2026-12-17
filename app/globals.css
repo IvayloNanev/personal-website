@@ -300,11 +300,14 @@ html[data-paused] .film-grain, html[data-paused] .scratches, html[data-paused] .
 .project-back, .project-cycle { padding: 4px 6px; border: 1px solid transparent; border-radius: 2px; background: none; color: var(--ink); cursor: pointer; font: 500 var(--fs-label)/1.2 var(--interface); letter-spacing: .12em; text-transform: uppercase; white-space: nowrap; transition: border-color var(--dur-hover) var(--ease-out), background-color var(--dur-hover) var(--ease-out); }
 .project-back { margin-left: -6px; }
 .project-back:hover, .project-cycle:hover { border-color: var(--rule-strong); background-color: var(--card-base); }
-.project-kicker { flex: 1; min-width: 0; margin: 0; color: var(--sepia-ink); font: 500 var(--fs-label)/1.2 var(--interface); letter-spacing: .16em; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* The kicker wraps onto a second line where the strip is short of room; it is never cut. */
+.project-kicker { flex: 1; min-width: 0; margin: 0; color: var(--sepia-ink); font: 500 var(--fs-label)/1.3 var(--interface); letter-spacing: .16em; text-transform: uppercase; }
 .project-cycles { display: flex; align-items: center; gap: 2px; }
 .project-cycle-bar { color: var(--rule-strong); }
 .project-grid { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 28fr) minmax(0, 72fr); gap: clamp(16px, 2.6cqw, 36px); }
 .project-facts { min-width: 0; min-height: 0; overflow-y: auto; scrollbar-width: thin; }
+/* When the facts have to scroll, the last line fades out instead of being cut, and room is left to scroll it clear. */
+.project-facts[data-scrolls] { padding-bottom: 1.5em; mask-image: linear-gradient(to bottom, black calc(100% - 1.75em), transparent); }
 .project-title { margin: 0; color: var(--ink); font: 400 clamp(1.75rem, .9rem + 2.2cqw, 2.75rem)/1 var(--heading); letter-spacing: -.03em; }
 .project-title:focus { outline: none; }
 .project-line { margin: var(--space-3) 0 0; color: var(--ink-soft); font: 400 var(--fs-sm)/1.55 var(--body); }
@@ -321,7 +324,9 @@ html[data-paused] .film-grain, html[data-paused] .scratches, html[data-paused] .
 .segmented button[aria-pressed="true"] { background: var(--ink); color: var(--parchment-hi); }
 .segmented button:not([aria-pressed="true"]):hover, .draw-again:hover, .read-as-text summary:hover { background: var(--card-base); color: var(--ink); }
 .draw-again { border: 1px solid transparent; }
+/* Fit | 1:1 shows wherever Fit would make the column text too small to read, and 1:1 is then the default (ProjectView). */
 .fit-toggle { display: none; }
+.project-drawing[data-cramped] .fit-toggle { display: inline-flex; }
 .read-as-text { margin-left: auto; }
 .read-as-text summary { list-style: none; border: 1px solid var(--rule-strong); }
 .read-as-text summary::-webkit-details-marker { display: none; }
@@ -334,8 +339,11 @@ html[data-paused] .film-grain, html[data-paused] .scratches, html[data-paused] .
 .drawing-text b { font-weight: 600; }
 .drawing-plate { flex: 1; min-height: 0; padding: 6px; container-type: size; }
 .drawing-scroll { width: 100%; height: 100%; display: grid; place-items: center; }
-/* Three lines are kept free, so a long caption never shrinks the drawing above it. */
-.drawing-caption { min-height: 4.35em; margin: 0; color: var(--ink-soft); font: italic 400 var(--fs-sm)/1.45 var(--heading); }
+/* 1:1: the drawing at 720px wide, in a box that scrolls. */
+.drawing-plate:not([data-fit]) .drawing-scroll { display: block; place-items: normal; overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+.drawing-plate:not([data-fit]) .codex-drawing { width: 720px; }
+/* Three lines are kept, and no more, so a long caption never shrinks the drawing above it; a longer one scrolls. */
+.drawing-caption { height: 4.35em; overflow-y: auto; scrollbar-width: thin; margin: 0; color: var(--ink-soft); font: italic 400 var(--fs-sm)/1.45 var(--heading); }
 .drawing-caption[data-selected] { color: var(--ink); font-style: normal; font-family: var(--body); }
 
 /* ---------- Codex drawings ---------- */
@@ -354,8 +362,8 @@ html[data-paused] .film-grain, html[data-paused] .scratches, html[data-paused] .
 .cd-hatch { opacity: .7; }
 .codex-svg pattern path { stroke: var(--ink-construct); stroke-width: .8; }
 .cd-text { stroke: none; fill: var(--ink-line); }
-.cd-label { fill: var(--ink); font: italic 400 15px var(--heading); }
-.cd-col { font: 400 11.5px var(--body); }
+.cd-label { fill: var(--ink); font: italic 400 16px var(--heading); }
+.cd-col { font: 400 12.5px var(--body); }
 .cd-us { font-family: var(--body); font-style: normal; }
 .cd-note { fill: var(--sepia-display); font: italic 400 13px var(--heading); }
 .cd-note-latin { letter-spacing: .08em; }
@@ -376,12 +384,18 @@ html[data-paused] .film-grain, html[data-paused] .scratches, html[data-paused] .
 .codex-drawing:not([data-done]) .cd-ink[pathLength] { animation: cdInk var(--t) var(--ease-out) var(--d) both; }
 .codex-drawing:not([data-done]) .cd-ink:not([pathLength]), .codex-drawing:not([data-done]) .cd-fade, .codex-drawing:not([data-done]) .cd-hatch { animation: fadeIn var(--t) linear var(--d) both; }
 .codex-drawing:not([data-done]) .cd-text { animation: cdText var(--t) var(--ease-out) var(--d) both; }
+/* Out of view: every stroke waits on its first frame (blank) until the drawing scrolls into view. */
+.codex-drawing[data-wait] :is(.cd-ink, .cd-fade, .cd-hatch, .cd-text) { animation-play-state: paused; }
 /* Hit targets: one transparent button per table or stage, over the drawing. */
 .codex-hits { position: absolute; inset: 0; }
 .codex-hit { position: absolute; padding: 0; border: 1px solid transparent; border-radius: 2px; background: none; cursor: pointer; transition: border-color var(--dur-hover) var(--ease-out), background-color var(--dur-hover) var(--ease-out); }
 .codex-hit:hover { border-color: var(--rule-strong); background: color-mix(in srgb, var(--sanguine) 5%, transparent); }
 .codex-hit:focus-visible { outline: 2px solid var(--sanguine); outline-offset: 2px; }
 .codex-hit[aria-pressed="true"] { border-color: var(--sanguine); }
+/* Touch screens have no hover: a faint dotted outline shows what can be tapped. */
+@media (hover: none) {
+  .codex-hit:not([aria-pressed="true"]) { border: 1px dotted color-mix(in srgb, var(--sanguine) 35%, transparent); }
+}
 
 /* ---------- 03 About ---------- */
 .about-grid { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); gap: clamp(20px, 4cqw, 56px); align-content: start; }
@@ -540,25 +554,25 @@ a:is(:hover, :focus-visible) .link-arrow { transform: translate(2px, -2px); }
 /* ---------- Fit: container queries on the projection screen ---------- */
 /* Shorter screens (about 1280x720 windows): the drawing is bound by height, so the facts get more width. */
 @container screen (max-height: 600px) {
-  .project-grid { grid-template-columns: minmax(0, 34fr) minmax(0, 66fr); }
+  .project-grid { grid-template-columns: minmax(0, 30fr) minmax(0, 70fr); }
   .project-line, .fact-list li, .credit { font-size: var(--fs-label); }
   .about-lead { margin-top: var(--space-3); }
   .about-heading { margin-top: var(--space-4); }
 }
 /* Short screens (about 1280x600 windows and below): spacing tightens, the drawing gets the room. */
 @container screen (max-height: 500px) {
-  .project-grid { grid-template-columns: minmax(0, 40fr) minmax(0, 60fr); }
-  /* Too short to read the drawing whole: as on phones, "1:1" shows it at 720px in a box that scrolls ("Fit" is the default here). */
-  .fit-toggle { display: inline-flex; }
-  .drawing-plate:not([data-fit]) .drawing-scroll { display: block; place-items: normal; overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; }
-  .drawing-plate:not([data-fit]) .codex-drawing { width: 720px; }
-  .about-chapter .chapter-title { font-size: clamp(1.5rem, .8rem + 2cqw, 2.25rem); }
+  /* The chapter's scroll box stops short of the marginalia at the top and of the Next button at the foot, so no
+   * text runs under them, even where a chapter has to scroll. Paddings below subtract the reserves, so content
+   * sits where it did. */
+  .chapter { --reserve-top: calc(3cqh + 18px); --reserve-foot: calc(3cqh + 30px); margin-top: var(--reserve-top); height: calc(100% - var(--reserve-top) - var(--reserve-foot)); }
+  .chapter[data-state="leave"] { inset: var(--reserve-top) 0 var(--reserve-foot); height: auto; margin-top: 0; }
+  .project-grid { grid-template-columns: minmax(0, 32fr) minmax(0, 68fr); }
   .about-fixes { margin-top: var(--space-3); }
-  :is(.work-chapter, .about-chapter) { padding-top: 36px; padding-bottom: 52px; }
+  :is(.work-chapter, .about-chapter) { padding-top: calc(36px - var(--reserve-top)); padding-bottom: max(4px, 52px - var(--reserve-foot)); }
   .chapter-label { margin-bottom: var(--space-3); }
   .chapter-title { font-size: clamp(1.75rem, 1rem + 2.2cqw, 2.5rem); }
-  .opening-chapter .chapter-label { top: 40px; }
-  .home-chapter { padding-top: 64px; padding-bottom: 52px; }
+  .opening-chapter .chapter-label { top: calc(40px - var(--reserve-top)); }
+  .home-chapter { padding-top: calc(64px - var(--reserve-top)); padding-bottom: max(4px, 52px - var(--reserve-foot)); }
   .home-chapter .opening-name { margin-bottom: var(--space-3); }
   .footnote { line-height: 1.35; }
   .work-sub { margin-bottom: var(--space-3); font-size: var(--fs-body); }
@@ -572,20 +586,23 @@ a:is(:hover, :focus-visible) .link-arrow { transform: translate(2px, -2px); }
   .fact-list li { font-size: var(--fs-label); }
   .project-links { margin-top: var(--space-3); }
   .credit { font-size: var(--fs-label); }
-  .drawing-caption { min-height: 2.9em; font-size: var(--fs-label); }
-  .about-lead { font-size: var(--fs-body); }
-  .principles { gap: var(--space-2); }
+  .drawing-caption { height: 2.9em; font-size: var(--fs-label); }
   .principles li { font-size: var(--fs-sm); }
   .codex-column { padding-block: var(--space-2); }
   .codex-column ul { gap: 2px; }
-  .contact-chapter { padding-top: 40px; padding-bottom: 54px; row-gap: var(--space-2); }
+  /* The toolkit's project tags give way, and About's left column tightens, so About fits without scrolling. */
+  .tool-used { display: none; }
+  .about-chapter .chapter-title { font-size: 1.75rem; }
+  .about-lead { font-size: var(--fs-sm); line-height: 1.45; }
+  .principles { gap: var(--space-1); }
+  .contact-chapter { padding-top: calc(40px - var(--reserve-top)); padding-bottom: max(4px, 54px - var(--reserve-foot)); row-gap: var(--space-2); }
   .contact-main h2 { margin: 6px 0 12px; font-size: clamp(2.5rem, 1rem + 3cqw, 3.5rem); }
   .contact-main > p:not(.one-more) { margin-bottom: var(--space-3); }
   .contact-list a { padding: 9px 0; }
 }
 /* Very short screens (about 970x470): the ledger folds to one row of numerals, plates to their titles. */
 @container screen (max-height: 380px) {
-  .home-chapter { justify-content: flex-start; padding-top: 30px; padding-bottom: 40px; }
+  .home-chapter { justify-content: flex-start; padding-top: max(2px, 30px - var(--reserve-top)); padding-bottom: max(2px, 40px - var(--reserve-foot)); }
   .home-chapter .chapter-label { position: static; margin-bottom: var(--space-2); }
   .home-grid { grid-template-columns: 1fr; gap: var(--space-3); }
   .home-main { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; column-gap: var(--space-4); }
@@ -602,7 +619,7 @@ a:is(:hover, :focus-visible) .link-arrow { transform: translate(2px, -2px); }
   .ledger dd { font-size: 1.375rem; }
   .ink-counter-face::after { display: none; }
   .footnote { display: none; }
-  :is(.work-chapter, .about-chapter) { padding-top: 30px; padding-bottom: 46px; }
+  :is(.work-chapter, .about-chapter) { padding-top: max(2px, 30px - var(--reserve-top)); padding-bottom: max(4px, 46px - var(--reserve-foot)); }
   .work-sub { display: none; }
   .chapter-label { margin-bottom: var(--space-2); }
   .plate-line { display: none; }
@@ -615,14 +632,33 @@ a:is(:hover, :focus-visible) .link-arrow { transform: translate(2px, -2px); }
   .read-as-text { margin-left: 0; }
   .drawing-controls { gap: var(--space-1) var(--space-2); }
   .segmented button, .draw-again, .read-as-text summary { padding: 4px 7px; letter-spacing: .08em; }
-  .drawing-caption { min-height: 1.45em; }
-  .about-heading { margin: var(--space-2) 0; }
-  .about-lead { margin-top: var(--space-2); font-size: var(--fs-sm); line-height: 1.4; }
-  .principles li { font-size: var(--fs-label); }
-  .tool-used { display: none; }
+  .drawing-caption { height: 2.9em; }
+  /* About and Contact, compacted: a smaller type scale and tighter spacing, so nothing has to scroll. */
+  .about-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--space-5); }
+  .about-chapter .chapter-title { font-size: 1.375rem; line-height: 1.05; }
+  .about-heading { margin: 6px 0 2px; }
+  .about-lead { margin-top: var(--space-1); font-size: var(--fs-label); line-height: 1.35; }
+  .principles { gap: 2px; }
+  .principles li { font-size: var(--fs-label); line-height: 1.3; }
+  .principles li span { line-height: 1.3; }
+  .about-fixes { margin-top: 2px; }
+  /* Toolkit: one column, each group's name run in before its tools. */
+  .codex-columns { grid-template-columns: 1fr; }
+  .codex-column, .codex-column:nth-child(2n) { padding: 3px 0; border-left: 0; }
+  .codex-column h4 { display: inline; margin: 0 var(--space-2) 0 0; font-size: var(--fs-sm); }
+  .codex-column ul { display: inline; }
+  .codex-column li { font-size: var(--fs-label); line-height: 1.35; }
+  .tool-name { font-size: var(--fs-label); }
+  .contact-chapter { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); row-gap: 2px; }
+  .one-more { font-size: 1.125rem; }
+  .contact-main h2 { margin: 2px 0 var(--space-1); font-size: 2rem; }
+  .contact-main > p:not(.one-more) { margin-bottom: var(--space-1); font-size: var(--fs-sm); line-height: 1.4; }
+  .contact-main > a { padding-bottom: 3px; }
+  /* Contact links: label and value on one line. */
+  .contact-list a { grid-template-columns: 6.5em minmax(0, 1fr); align-items: baseline; gap: var(--space-2); padding: 5px 0; }
+  .availability { padding-top: var(--space-1); line-height: 1.4; }
   .codex-column li { display: inline; }
   .codex-column li:not(:last-child)::after { content: " · "; color: var(--sepia-ink); }
-  .codex-column ul { display: block; }
 }
 /* Narrow desktop screens: two columns get closer in width. */
 @container screen (max-width: 760px) and (min-height: 381px) {
@@ -687,7 +723,7 @@ a:is(:hover, :focus-visible) .link-arrow { transform: translate(2px, -2px); }
   .drawing-scroll { display: block; place-items: normal; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: thin; }
   .codex-drawing { width: 720px; }
   .drawing-plate[data-fit] .codex-drawing { width: 100%; }
-  .drawing-caption { min-height: 4.4em; }
+  .drawing-caption { height: auto; min-height: 4.4em; overflow: visible; }
 
   .about-grid { grid-template-columns: 1fr; row-gap: var(--space-6); }
   .codex-columns { grid-template-columns: 1fr; }

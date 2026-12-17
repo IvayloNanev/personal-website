@@ -10,7 +10,7 @@ export const salesFlow: Drawing = {
   steps: ["files", "parse", "merge", "validate", "valid", "invalid", "duplicates", "report", "print"],
   nodes: [
     // source: sales-coordinator-project/lib/sales.js:15-17 (maxFiles 20, 25 MB, 100_000 rows), :376-380 formats
-    { id: "files", label: "Files", x: 14, y: 30, w: 150, shape: "plate", cols: ["csv tsv psv xlsx json pdf", "20 files · 25 MB", "100k rows"],
+    { id: "files", label: "Files", x: 14, y: 30, w: 156, shape: "plate", cols: ["csv tsv psv xlsx json pdf", "20 files · 25 MB", "100k rows"],
       caption: "stores' files, read in the browser. The data never leaves it." },
     // source: sales-coordinator-project/lib/sales.js:264 parseCsvText, :359 file dispatch by extension
     { id: "parse", label: "Parse", x: 200, y: 46, w: 92, cols: ["per file"],

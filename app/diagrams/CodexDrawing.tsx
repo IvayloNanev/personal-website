@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { HATCH, MARK_MS, MAX_DRAW_MS, PHASES, TEXT_GAP_MS, TEXT_MS, delay } from "../motion/timing";
-import { anchor, arrowhead, circle, construction, crowsFoot, line, oneMark, polyline, rect, seeded } from "../schemas/sketch";
+import { anchor, arrowhead, circle, construction, crowsFoot, line, oneMark, oneOneMark, polyline, rect, seeded } from "../schemas/sketch";
 import { LABEL_H, ROW_H, VIEW_H, VIEW_W, nodeHeight, type Drawing, type Node } from "../schemas/types";
 
 type Timed = { d: number; t: number };
@@ -113,6 +113,9 @@ function build(drawing: Drawing) {
     if (edge.kind === "fk") {
       strokes.push({ key: "m", path: crowsFoot(start[0], start[1], ux, uy, rand), d: d + t, t: MARK_MS });
       strokes.push({ key: "o", path: oneMark(end[0], end[1], vx, vy, rand), d: d + t, t: MARK_MS });
+    } else if (edge.kind === "fk1") {
+      strokes.push({ key: "m", path: oneOneMark(start[0], start[1], ux, uy, rand), d: d + t, t: MARK_MS });
+      strokes.push({ key: "o", path: oneOneMark(end[0], end[1], vx, vy, rand), d: d + t, t: MARK_MS });
     } else {
       strokes.push({ key: "m", path: arrowhead(end[0], end[1], -vx, -vy, rand), d: d + t, t: MARK_MS });
     }
@@ -230,28 +233,37 @@ export function neighbours(drawing: Drawing, id: string) {
   return drawing.nodes.filter((node) => ids.has(node.id)).map(nameOf);
 }
 
-/** The caption for a selected node: "name — what it holds. Links to: …" (schemas) or "Leads to: …" (flows). */
+/** A node's name, with the columns drawn in it: "members (member_id; preferred_channel; do_not_contact)". */
+const nameWithCols = (node: Node) => `${nameOf(node)}${node.cols?.length ? ` (${node.cols.join("; ")})` : ""}`;
+
+/**
+ * The caption for a selected node: "name (columns) — what it holds. Links to: …" (schemas) or "Leads to: …" (flows).
+ * The columns are repeated here so they can be read at any size, whatever the drawing's scale.
+ */
 export function captionFor(drawing: Drawing, id: string) {
   const node = drawing.nodes.find((n) => n.id === id);
   if (!node) return "";
   if (drawing.kind === "schema") {
     const links = neighbours(drawing, id);
-    return `${nameOf(node)} — ${node.caption}${links.length ? ` Links to: ${links.join(", ")}.` : ""}`;
+    return `${nameWithCols(node)} — ${node.caption}${links.length ? ` Links to: ${links.join(", ")}.` : ""}`;
   }
   const next = drawing.edges.filter((e) => e.from === id).map((e) => drawing.nodes.find((n) => n.id === e.to)).filter(Boolean).map((n) => nameOf(n!));
-  return `${nameOf(node)} — ${node.caption}${next.length ? ` Leads to: ${next.join(", ")}.` : ""}`;
+  return `${nameWithCols(node)} — ${node.caption}${next.length ? ` Leads to: ${next.join(", ")}.` : ""}`;
 }
 
 /**
  * A Leonardo-style drawing of a schema or a flow. The SVG is decorative (aria-hidden); a row of HTML
  * buttons laid over it, positioned from the same data, makes every table or stage selectable.
- * It inks itself once on mount (and again when `run` changes); with reduced motion, or after any click,
- * it shows its finished state ([data-done]). Selecting a node marks it and its relations in red chalk
+ * It inks itself once `start` is true (and again when `run` changes): until then it waits, blank, with its
+ * animations paused at their first frame ([data-wait]). With reduced motion, or after any click, it shows its
+ * finished state ([data-done]). Selecting a node marks it and its relations in red chalk
  * and dims the rest.
  */
-export default function CodexDrawing({ drawing, run, reduced, selected, onSelect, captionId }: {
+export default function CodexDrawing({ drawing, run, start, reduced, selected, onSelect, captionId }: {
   drawing: Drawing;
   run: number;
+  /** False while the drawing is out of view; the run starts when it turns true. */
+  start: boolean;
   reduced: boolean;
   selected: string | null;
   onSelect: (id: string | null) => void;
@@ -262,10 +274,11 @@ export default function CodexDrawing({ drawing, run, reduced, selected, onSelect
   const done = reduced || doneRun === run;
 
   useEffect(() => {
-    if (reduced) return;
+    if (reduced || !start) return;
     const timer = window.setTimeout(() => setDoneRun(run), MAX_DRAW_MS);
     return () => window.clearTimeout(timer);
-  }, [run, reduced]);
+  }, [run, reduced, start]);
+  const waiting = !done && !start;
 
   const related = useMemo(() => {
     if (!selected) return null;
@@ -282,7 +295,7 @@ export default function CodexDrawing({ drawing, run, reduced, selected, onSelect
   const noteState = (target?: string) => (!related ? "" : target && related.nodes.has(target) ? "is-related" : "is-dim");
 
   return (
-    <div className="codex-drawing" data-kind={drawing.kind} data-done={done || undefined} data-selected={selected ? "" : undefined} onPointerDown={() => setDoneRun(run)} onKeyDown={() => setDoneRun(run)}>
+    <div className="codex-drawing" data-kind={drawing.kind} data-done={done || undefined} data-wait={waiting || undefined} data-selected={selected ? "" : undefined} onPointerDown={() => setDoneRun(run)} onKeyDown={() => setDoneRun(run)}>
       <svg className="codex-svg" viewBox={`0 0 ${VIEW_W} ${VIEW_H}`} aria-hidden="true" focusable="false" key={run}>
         <defs>
           <pattern id={`${drawing.id}-hatch`} width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(38)"><path d="M0 0V6" /></pattern>
@@ -344,7 +357,7 @@ export function DrawingText({ drawing }: { drawing: Drawing }) {
         <h4>Tables</h4>
         <ul>{drawing.nodes.map((node) => <li key={node.id}><b>{nameOf(node)}</b>{node.cols ? ` (${node.cols.join("; ")})` : ""}: {node.caption}</li>)}</ul>
         <h4>Relations</h4>
-        <ul>{drawing.edges.map((edge, i) => <li key={i}>{nameOf(byId.get(edge.from)!)} → {nameOf(byId.get(edge.to)!)}{edge.label ? ` (${edge.label})` : ""}</li>)}</ul>
+        <ul>{drawing.edges.map((edge, i) => <li key={i}>{nameOf(byId.get(edge.from)!)} → {nameOf(byId.get(edge.to)!)}{edge.kind === "fk1" ? " (one-to-one)" : ""}{edge.label ? ` (${edge.label})` : ""}</li>)}</ul>
         {drawing.notes.length > 0 && <><h4>Notes</h4><ul>{drawing.notes.map((note) => <li key={note.text}>{note.text}</li>)}{drawing.inset && <li>{drawing.inset.title}: {drawing.inset.rows.join(", ")}</li>}</ul></>}
       </div>
     );

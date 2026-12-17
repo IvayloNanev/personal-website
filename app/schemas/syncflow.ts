@@ -56,11 +56,13 @@ export const syncflowSchema: Drawing = {
     // source: syncflow/db/email-forwarding.sql:16
     { from: "email_receipts", to: "requests", kind: "fk" },
     // source: syncflow/db/daily-briefings.sql:3
-    { from: "briefings", to: "workspaces", kind: "fk" },
+    // workspace_id is the primary key
+    { from: "briefings", to: "workspaces", kind: "fk1" },
     // source: syncflow/db/ai-usage.sql:11
     { from: "ai_usage", to: "workspaces", kind: "fk" },
     // source: syncflow/db/internal-review-runs.sql:8
-    { from: "internal_queue", to: "requests", kind: "fk" },
+    // primary key (workspace_id, request_id) is the foreign key
+    { from: "internal_queue", to: "requests", kind: "fk1" },
     // source: syncflow/db/internal-review-runs.sql:19
     { from: "internal_assessments", to: "requests", kind: "fk" },
   ],

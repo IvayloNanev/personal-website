@@ -21,11 +21,15 @@ export type Node = {
   caption: string;
 };
 
-/** "fk" edges run from the many side (the table holding the key) to the one side; "flow" edges end in an arrowhead. */
+/**
+ * "fk" edges run from the many side (the table holding the key) to the one side: a crow's foot at `from`, a bar at `to`.
+ * "fk1" is a one-to-one key (unique, or the primary key, on the `from` side): two bars at each end, no crow's foot.
+ * "flow" edges end in an arrowhead.
+ */
 export type Edge = {
   from: string;
   to: string;
-  kind: "fk" | "flow";
+  kind: "fk" | "fk1" | "flow";
   label?: string;
   /** Where the label goes, when the middle of the longest segment is taken. */
   labelAt?: [number, number];

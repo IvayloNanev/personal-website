@@ -13,10 +13,10 @@ export const sixDaysFlow: Drawing = {
     { id: "source", label: "NYC Open Data\n43nn-pn8j", x: 14, y: 40, w: 150, shape: "plate", cols: ["restaurant inspections"],
       caption: "the city's restaurant inspection results, queried for closures, re-closures and reopenings." },
     // source: closure-to-reopening-navigator/lib/closure-analysis.ts:1-6 RawInspectionRow
-    { id: "raw", label: "RawInspectionRow", x: 210, y: 30, w: 160, cols: ["camis", "inspection_date", "action", "violation_code"],
+    { id: "raw", label: "RawInspectionRow", x: 204, y: 30, w: 160, cols: ["camis", "inspection_date", "action", "violation_code"],
       caption: "one row per violation, exactly as the city returns it." },
     // source: closure-to-reopening-navigator/lib/closure-analysis.ts:8-13 InspectionEvent, :23 eventId, :25 groupInspectionRows
-    { id: "event", label: "InspectionEvent", x: 412, y: 30, w: 170, cols: ["id: camis | date | type | action", "codes[ ]", "score · grade"],
+    { id: "event", label: "InspectionEvent", x: 405, y: 30, w: 188, cols: ["id: camis | date | type | action", "codes[ ]", "score · grade"],
       caption: "duplicate rows grouped into one inspection, with all its violation codes." },
     // source: closure-to-reopening-navigator/lib/closure-analysis.ts:15-19 ClosureEpisode
     { id: "episode", label: "ClosureEpisode", x: 624, y: 30, w: 164, cols: ["closure", "reopening | null", "reopeningDays"],

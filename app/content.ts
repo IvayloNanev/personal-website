@@ -1,9 +1,3 @@
-import { fixesSketch } from "./schemas/fixes";
-import { pulseFlow, pulseSchema } from "./schemas/pulse";
-import { salesFlow } from "./schemas/sales";
-import { sixDaysFlow } from "./schemas/sixdays";
-import { syncflowFlow, syncflowSchema } from "./schemas/syncflow";
-import type { Drawing } from "./schemas/types";
 
 // Site content. Edit this file to change what the reels display.
 // Every number carries a `// source:` comment naming the repository and the
@@ -63,9 +57,6 @@ export type Project = {
   liveUrl?: string;
   codeUrl?: string;
   links?: { label: string; url: string }[];
-  /** Schema (tables) and flow drawings; projects without a schema have a flow (or sketch) only. */
-  schema?: Drawing;
-  flow: Drawing;
 };
 
 // source: Pulse-Studio `git log --no-merges --format=%an | sort | uniq -c` → 123 of 127 by Ivaylo's identities;
@@ -91,8 +82,6 @@ export const projects: Project[] = [
     credit: "Built with Mosiah James.",
     liveUrl: "https://syncflow-one.vercel.app",
     codeUrl: "https://github.com/IvayloNanev/syncflow",
-    schema: syncflowSchema,
-    flow: syncflowFlow,
   },
   {
     slug: "pulse-studio",
@@ -112,8 +101,6 @@ export const projects: Project[] = [
     credit: pulseCredit,
     liveUrl: "https://pulse-studio-nyc.vercel.app",
     codeUrl: "https://github.com/IvayloNanev/Pulse-Studio",
-    schema: pulseSchema,
-    flow: pulseFlow,
   },
   {
     slug: "six-days",
@@ -131,7 +118,6 @@ export const projects: Project[] = [
       "38 tests",
     ],
     codeUrl: "https://github.com/IvayloNanev/closure-to-reopening-navigator",
-    flow: sixDaysFlow,
   },
   {
     slug: "sales-report",
@@ -150,7 +136,6 @@ export const projects: Project[] = [
       "34 tests · pandas port validated on 9,994 rows",
     ],
     codeUrl: "https://github.com/IvayloNanev/sales-coordinator-project",
-    flow: salesFlow,
   },
 ];
 
@@ -175,7 +160,6 @@ export const fixes: Project = {
     { label: "excalidraw", url: "https://github.com/IvayloNanev/excalidraw/branches/all" },
     { label: "diagram-js", url: "https://github.com/IvayloNanev/diagram-js/branches/all" },
   ],
-  flow: fixesSketch,
 };
 
 /** Every page under Work, in the order Prev / Next cycles through them. */
