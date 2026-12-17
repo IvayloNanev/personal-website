@@ -3,6 +3,10 @@
 import Image from "next/image";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { bring, builder, capabilities, contact, processSteps, projects, reels, type ReelKey } from "./content";
+import { useDocumentPause, useReelTransition } from "./useReelTransition";
+
+/** Stagger step for the chapter reveal (see --stagger in globals.css). */
+const step = (n: number) => ({ "--i": Math.min(n, 5) }) as React.CSSProperties;
 
 function Reel({ active, moving, index }: { active: boolean; moving: boolean; index: number }) {
   return (
@@ -27,126 +31,219 @@ function arrowKeysSwitchReels(element: Element | null) {
   return !element || element === document.body || element.classList.contains("reel-control");
 }
 
-function ChapterLabel({ number, children }: { number: string; children: React.ReactNode }) {
-  return <p className="chapter-label"><span>{number}</span>{children}</p>;
+/** Units digit of the folio number, drawn as a 1–7 strip that rolls to the current value. Decorative: the text sits beside it in a visually hidden span. */
+function RollingDigit({ value }: { value: number }) {
+  return (
+    <span className="digit-roll" aria-hidden="true">
+      <span className="digit-stack" style={{ transform: `translateY(${-(value - 1)}em)` }}>
+        {reels.map((_, n) => <span key={n}>{n + 1}</span>)}
+      </span>
+    </span>
+  );
 }
 
-function ProjectScene() {
+function ChapterLabel({ index }: { index: number }) {
+  const reel = reels[index];
   return (
-    <div className="project-grid" role="region" aria-label="Projects" tabIndex={0}>
-      {projects.map((project, index) => (
-        <article className="project-card" key={project.title}>
-          <div className="project-image-wrap">
-            {project.image ? (
-              <Image src={project.image.src} alt={project.image.alt} width={project.image.width} height={project.image.height} />
-            ) : (
-              <span className="project-title-card" aria-hidden="true">{project.title}</span>
-            )}
-            <span className="image-burn" aria-hidden="true" />
-            <span className="project-number">0{index + 1}</span>
-          </div>
-          <div className="project-copy">
-            <p className="eyebrow">{project.category}</p>
-            <h2>{project.title}</h2>
-            {project.collaborators && <p className="project-credit">{project.collaborators}</p>}
-            <p className="project-description">{project.description}</p>
-            {project.contribution && <p className="project-contribution"><span>My part</span> {project.contribution}</p>}
-            <p className="project-tools">{project.technologies}</p>
-            {(project.liveUrl || project.codeUrl) && (
-              <p className="project-links">
-                {project.liveUrl && <a href={project.liveUrl} target="_blank" rel="noreferrer" aria-label={`${project.title} live site (opens in new tab)`}>Live ↗</a>}
-                {project.codeUrl && <a href={project.codeUrl} target="_blank" rel="noreferrer" aria-label={`${project.title} source code on GitHub (opens in new tab)`}>Code ↗</a>}
-              </p>
-            )}
-          </div>
-        </article>
-      ))}
+    <p className="chapter-label" style={step(0)}>
+      <span>{reel.number}</span>
+      {reel.label}{reel.subtitle && ` · ${reel.subtitle}`}
+    </p>
+  );
+}
+
+function ExternalArrow() {
+  return <span className="link-arrow" aria-hidden="true">↗</span>;
+}
+
+/** Appended to the accessible name after the visible text, so the name starts with what is on screen (WCAG 2.5.3). */
+function NewTab() {
+  return <span className="visually-hidden"> (opens in new tab)</span>;
+}
+
+function ProjectScene({ reduced }: { reduced: boolean }) {
+  const rowRef = useRef<HTMLDivElement>(null);
+  const [visible, setVisible] = useState<number[]>([0]);
+
+  useEffect(() => {
+    const row = rowRef.current;
+    if (!row || !("IntersectionObserver" in window)) return;
+    const seen = new Set<number>();
+    const observer = new IntersectionObserver((entries) => {
+      for (const entry of entries) {
+        const index = Number((entry.target as HTMLElement).dataset.index);
+        if (entry.intersectionRatio >= 0.6) seen.add(index);
+        else seen.delete(index);
+      }
+      setVisible([...seen].sort((a, b) => a - b));
+    }, { root: row, threshold: [0, 0.6, 1] });
+    for (const card of row.querySelectorAll(".project-card")) observer.observe(card);
+    return () => observer.disconnect();
+  }, []);
+
+  const first = visible[0] ?? 0;
+  const last = visible[visible.length - 1] ?? first;
+
+  const atStart = first === 0;
+  const atEnd = last === projects.length - 1;
+
+  const show = (index: number) => {
+    const row = rowRef.current;
+    const cards = row?.querySelectorAll<HTMLElement>(".project-card");
+    if (!row || !cards?.length) return;
+    const target = cards[Math.max(0, Math.min(index, cards.length - 1))];
+    row.scrollTo({ left: target.offsetLeft - cards[0].offsetLeft, behavior: reduced ? "auto" : "smooth" });
+  };
+
+  return (
+    <div className="carousel" data-at-start={atStart || undefined} data-at-end={atEnd || undefined}>
+      <div className="project-grid" id="project-carousel" ref={rowRef} role="region" aria-label="Projects" tabIndex={0}>
+        {projects.map((project, index) => (
+          <article className="project-card" key={project.title} data-index={index} style={step(2 + index)}>
+            <div className="project-image-wrap">
+              {project.image ? (
+                <Image src={project.image.src} alt={project.image.alt} width={project.image.width} height={project.image.height} />
+              ) : (
+                <span className="project-title-card" aria-hidden="true">{project.title}</span>
+              )}
+              <span className="image-burn" aria-hidden="true" />
+              <span className="project-number">0{index + 1}</span>
+            </div>
+            <div className="project-copy">
+              <p className="eyebrow">{project.category}</p>
+              <h2>{project.title}</h2>
+              {project.collaborators && <p className="project-credit">{project.collaborators}</p>}
+              <p className="project-description">{project.description}</p>
+              {project.contribution && <p className="project-contribution"><span>My part</span> {project.contribution}</p>}
+              <p className="project-tools">{project.technologies}</p>
+              {(project.liveUrl || project.codeUrl) && (
+                <p className="project-links">
+                  {project.liveUrl && <a href={project.liveUrl} target="_blank" rel="noreferrer" aria-label={`${project.title} live site (opens in new tab)`}>Live <ExternalArrow /></a>}
+                  {project.codeUrl && <a href={project.codeUrl} target="_blank" rel="noreferrer" aria-label={`${project.title} source code on GitHub (opens in new tab)`}>Code <ExternalArrow /></a>}
+                </p>
+              )}
+            </div>
+          </article>
+        ))}
+      </div>
+      <div className="carousel-controls" style={step(5)}>
+        <button type="button" className="carousel-button" aria-controls="project-carousel" aria-label="Previous project" aria-disabled={atStart} onClick={() => { if (!atStart) show(first - 1); }}>←</button>
+        <div className="carousel-dots">
+          {projects.map((project, index) => (
+            <button type="button" key={project.title} className={`carousel-dot ${visible.includes(index) ? "is-visible" : ""}`} aria-controls="project-carousel" aria-label={`Show project ${index + 1} of ${projects.length}: ${project.title}`} aria-current={first === index ? "true" : undefined} onClick={() => show(index)} />
+          ))}
+        </div>
+        <p className="carousel-status">{last > first ? `${first + 1}–${last + 1}` : first + 1} of {projects.length}</p>
+        <button type="button" className="carousel-button" aria-controls="project-carousel" aria-label="Next project" aria-disabled={atEnd} onClick={() => { if (!atEnd) show(first + 1); }}>→</button>
+      </div>
     </div>
   );
 }
 
-function ProjectedChapter({ chapter }: { chapter: ReelKey }) {
+function ChapterBody({ chapter, index, reduced }: { chapter: ReelKey; index: number; reduced: boolean }) {
   if (chapter === "opening") return (
-    <div className="chapter opening-chapter">
-      <ChapterLabel number="01">About · 2026</ChapterLabel>
-      <p className="opening-name">Ivaylo Nanev</p>
-      <h1><span>Every great product</span><span>starts with an idea.</span><em>I build the rest.</em></h1>
-      <p className="opening-role">AI Product Designer<br />& Software Engineer</p>
-    </div>
+    <>
+      <ChapterLabel index={index} />
+      <p className="opening-name" style={step(1)}>Ivaylo Nanev</p>
+      <h2 className="hero-title" style={step(1)}><span>Every great product</span> <span>starts with an idea.</span> <em>I build the rest.</em></h2>
+      <p className="opening-role" style={step(3)}>AI Product Designer<br />& Software Engineer</p>
+    </>
   );
 
   if (chapter === "builder") return (
-    <div className="chapter text-chapter">
-      <ChapterLabel number="04">Featured</ChapterLabel>
-      <header className="chapter-intro"><h2>The Builder</h2><p>I work across product, design and code, so the person who scopes a feature is also the one who builds and tests it. The projects in Selected Work show how that plays out.</p></header>
-      <div className="three-grid">{builder.map(([title, copy], i) => <article key={title}><span>0{i + 1}</span><h3>{title}</h3><p>{copy}</p></article>)}</div>
-    </div>
+    <>
+      <ChapterLabel index={index} />
+      <header className="chapter-intro"><h2 style={step(1)}>The Builder</h2><p style={step(2)}>I work across product, design and code, so the person who scopes a feature is also the one who builds and tests it. The projects in Selected Work show how that plays out.</p></header>
+      <div className="three-grid" style={step(2)}>{builder.map(([title, copy], i) => <article key={title} style={step(2 + i)}><span>0{i + 1}</span><h3>{title}</h3><p>{copy}</p></article>)}</div>
+    </>
   );
 
   if (chapter === "bring") return (
-    <div className="chapter text-chapter">
-      <ChapterLabel number="03">Capability</ChapterLabel>
-      <header className="chapter-intro compact"><h2>What I Bring</h2><p>What I bring to a team, drawn from the projects I have built.</p></header>
-      <div className="six-grid">{bring.map(([title, copy], i) => <article key={title}><span>0{i + 1}</span><h3>{title}</h3><p>{copy}</p></article>)}</div>
-    </div>
+    <>
+      <ChapterLabel index={index} />
+      <header className="chapter-intro compact"><h2 style={step(1)}>What I Bring</h2><p style={step(2)}>What I bring to a team, drawn from the projects I have built.</p></header>
+      <div className="six-grid" style={step(2)}>{bring.map(([title, copy], i) => <article key={title} style={step(2 + i)}><span>0{i + 1}</span><h3>{title}</h3><p>{copy}</p></article>)}</div>
+    </>
   );
 
   if (chapter === "work") return (
-    <div className="chapter work-chapter">
-      <ChapterLabel number="06">Selected Work · Five Studies</ChapterLabel>
-      <ProjectScene />
-    </div>
+    <>
+      <ChapterLabel index={index} />
+      <ProjectScene reduced={reduced} />
+    </>
   );
 
   if (chapter === "process") return (
-    <div className="chapter text-chapter process-chapter">
-      <ChapterLabel number="02">Process</ChapterLabel>
-      <header className="chapter-intro compact"><h2>My Process</h2><p>How a project moves from a real problem to working software.</p></header>
-      <ol className="process-strip">{processSteps.map(([title, copy], i) => <li key={title}><span>0{i + 1}</span><h3>{title}</h3><p>{copy}</p></li>)}</ol>
-    </div>
+    <>
+      <ChapterLabel index={index} />
+      <header className="chapter-intro compact"><h2 style={step(1)}>My Process</h2><p style={step(2)}>How a project moves from a real problem to working software.</p></header>
+      <ol className="process-strip" style={step(2)}>{processSteps.map(([title, copy], i) => <li key={title} style={step(2 + i)}><span>0{i + 1}</span><h3>{title}</h3><p>{copy}</p></li>)}</ol>
+    </>
   );
 
   if (chapter === "capabilities") return (
-    <div className="chapter text-chapter">
-      <ChapterLabel number="05">Capabilities</ChapterLabel>
-      <header className="chapter-intro compact"><h2>Capabilities</h2><p>Tools and skills I use across my projects.</p></header>
-      <div className="capability-grid">{capabilities.map(([title, items], i) => <article key={title}><span>0{i + 1}</span><h3>{title}</h3><p>{items}</p></article>)}</div>
-    </div>
+    <>
+      <ChapterLabel index={index} />
+      <header className="chapter-intro compact"><h2 style={step(1)}>Capabilities</h2><p style={step(2)}>Tools and skills I use across my projects.</p></header>
+      <div className="capability-grid" style={step(2)}>{capabilities.map(([title, items], i) => <article key={title} style={step(2 + i)}><span>0{i + 1}</span><h3>{title}</h3><p>{items}</p></article>)}</div>
+    </>
   );
 
   return (
-    <div className="chapter contact-chapter">
-      <ChapterLabel number="07">Contact · Final Frame</ChapterLabel>
-      <div className="contact-main"><p className="eyebrow">Currently open to new opportunities</p><h2>Let&apos;s Build<br /><em>Together.</em></h2><p>Building a product or hiring for a role? Send me an email and tell me what you are working on.</p><a href={`mailto:${contact.email}?subject=Let's%20build%20together`}>Start the conversation <span>↗</span></a></div>
+    <>
+      <ChapterLabel index={index} />
+      <div className="contact-main">
+        <p className="eyebrow" style={step(1)}>Currently open to new opportunities</p>
+        <h2 style={step(1)}>Let&apos;s Build<br /><em>Together.</em></h2>
+        <p style={step(2)}>Building a product or hiring for a role? Send me an email and tell me what you are working on.</p>
+        <a className="draw-link" style={step(3)} href={`mailto:${contact.email}?subject=Let's%20build%20together`}>Start the conversation <ExternalArrow /></a>
+      </div>
       <nav className="contact-list" aria-label="Contact links">
-        <a href={`mailto:${contact.email}`}><span>Email</span><strong>{contact.email}</strong></a>
-        <a href={contact.linkedin} target="_blank" rel="noreferrer" aria-label="LinkedIn profile (opens in new tab)"><span>LinkedIn</span><strong>Connect professionally ↗</strong></a>
-        <a href={contact.github} target="_blank" rel="noreferrer" aria-label="GitHub profile (opens in new tab)"><span>GitHub</span><strong>Explore my code ↗</strong></a>
-        <a href={contact.siteSource} target="_blank" rel="noreferrer" aria-label="Source code for this site on GitHub (opens in new tab)"><span>This site</span><strong>Site source ↗</strong></a>
+        <a href={`mailto:${contact.email}`} style={step(2)}><span>Email</span> <strong>{contact.email}</strong></a>
+        <a href={contact.linkedin} style={step(3)} target="_blank" rel="noreferrer"><span>LinkedIn</span> <strong>Connect professionally <ExternalArrow /></strong><NewTab /></a>
+        <a href={contact.github} style={step(4)} target="_blank" rel="noreferrer"><span>GitHub</span> <strong>Explore my code <ExternalArrow /></strong><NewTab /></a>
+        <a href={contact.siteSource} style={step(5)} target="_blank" rel="noreferrer"><span>This site</span> <strong>Site source <ExternalArrow /></strong><NewTab /></a>
       </nav>
-      <div className="availability"><span className="status-dot" />Open to AI Product Development, Front-End Engineering, UX / Product Design, and Creative Technology.</div>
+      <div className="availability" style={step(5)}><span className="status-dot" />Open to AI Product Development, Front-End Engineering, UX / Product Design, and Creative Technology.</div>
+    </>
+  );
+}
+
+const chapterClass: Record<ReelKey, string> = {
+  opening: "opening-chapter",
+  builder: "text-chapter",
+  bring: "text-chapter",
+  work: "work-chapter",
+  process: "text-chapter process-chapter",
+  capabilities: "text-chapter",
+  contact: "contact-chapter",
+};
+
+function ProjectedChapter({ index, state, reduced }: { index: number; state: "idle" | "enter" | "leave"; reduced: boolean }) {
+  const chapter = reels[index].key;
+  const leaving = state === "leave";
+  return (
+    <div className={`chapter ${chapterClass[chapter]}`} data-state={state} aria-hidden={leaving || undefined} inert={leaving || undefined}>
+      <ChapterBody chapter={chapter} index={index} reduced={reduced} />
     </div>
   );
 }
 
 export default function Home() {
-  const [active, setActive] = useState(0);
-  const [movingReel, setMovingReel] = useState<number | null>(null);
-  const [changing, setChanging] = useState(false);
+  const { active, activeKey, leaving, go, reduced } = useReelTransition(220);
   const [soundOn, setSoundOn] = useState(false);
   const audioRef = useRef<AudioContext | null>(null);
+  const houseRef = useRef<HTMLElement>(null);
+  const screenRef = useRef<HTMLElement>(null);
+  const lightRef = useRef<HTMLDivElement>(null);
+  const beamRef = useRef<HTMLDivElement>(null);
+  useDocumentPause(screenRef);
 
   const loadReel = useCallback((index: number) => {
-    if (index === active || changing) return false;
-    setChanging(true);
-    setMovingReel(index);
-    window.setTimeout(() => setActive(index), 230);
-    window.setTimeout(() => {
-      setChanging(false);
-      setMovingReel(null);
-    }, 780);
+    if (index === active) return false;
+    go(index);
     return true;
-  }, [active, changing]);
+  }, [active, go]);
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -162,6 +259,67 @@ export default function Home() {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [active, loadReel]);
+
+  // The opening countdown runs on CSS alone (it hides itself when its 1.4s
+  // animation ends); any input skips it. The overlay is also removed when that
+  // animation ends, or 1.4s after navigation start, whichever comes first, so a
+  // late hydration never keeps it up longer.
+  useEffect(() => {
+    const house = houseRef.current;
+    const intro = house?.querySelector<HTMLElement>(".intro");
+    if (!house || !intro) return;
+    const events = ["pointerdown", "keydown", "wheel", "touchstart", "scroll"] as const;
+    const skip = () => {
+      house.dataset.intro = "skip";
+      window.clearTimeout(done);
+      intro.removeEventListener("animationend", onEnd);
+      for (const name of events) window.removeEventListener(name, skip, true);
+    };
+    const onEnd = (event: AnimationEvent) => { if (event.target === intro) skip(); };
+    for (const name of events) window.addEventListener(name, skip, { capture: true, passive: true });
+    intro.addEventListener("animationend", onEnd);
+    const done = window.setTimeout(skip, Math.max(0, 1400 - performance.now()));
+    return skip;
+  }, []);
+
+  // Cursor light and beam parallax: fine pointers only. The variables are written
+  // on the two elements that read them (not on an ancestor), so a move restyles
+  // only those two. A frame is requested only from pointermove, so nothing runs
+  // while the pointer is still, and the screen's position is measured again only
+  // after a resize or scroll.
+  useEffect(() => {
+    const screen = screenRef.current;
+    const light = lightRef.current;
+    const beam = beamRef.current;
+    if (!screen || !light || !beam || reduced || !window.matchMedia("(hover: hover) and (pointer: fine)").matches) return;
+    let frame = 0;
+    let x = 0;
+    let y = 0;
+    let box: DOMRect | null = null;
+    const invalidate = () => { box = null; };
+    const paint = () => {
+      frame = 0;
+      box ??= screen.getBoundingClientRect();
+      light.style.setProperty("--mx", `${x - box.left}px`);
+      light.style.setProperty("--my", `${y - box.top}px`);
+      beam.style.setProperty("--px", ((x / window.innerWidth) * 2 - 1).toFixed(3));
+      beam.style.setProperty("--py", ((y / window.innerHeight) * 2 - 1).toFixed(3));
+    };
+    const onMove = (event: PointerEvent) => {
+      x = event.clientX;
+      y = event.clientY;
+      if (!frame) frame = window.requestAnimationFrame(paint);
+    };
+    window.addEventListener("pointermove", onMove, { passive: true });
+    window.addEventListener("resize", invalidate, { passive: true });
+    window.addEventListener("scroll", invalidate, { passive: true, capture: true });
+    return () => {
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("resize", invalidate);
+      window.removeEventListener("scroll", invalidate, { capture: true });
+      window.cancelAnimationFrame(frame);
+    };
+  }, [reduced]);
 
   const toggleSound = () => {
     if (soundOn) {
@@ -183,10 +341,15 @@ export default function Home() {
     setSoundOn(true);
   };
 
+  const reel = reels[active];
+  const study = String(active + 1).padStart(2, "0");
+
   return (
-    <main className="picture-house">
-      <div className="projector-beam" aria-hidden="true" />
-      <p className="visually-hidden" aria-live="polite">Now showing: {reels[active].label}</p>
+    <main className="picture-house" ref={houseRef}>
+      <a className="skip-link" href="#projection-screen">Skip to content</a>
+      <h1 className="visually-hidden">Ivaylo Nanev — portfolio</h1>
+      <div className="projector-beam" ref={beamRef} aria-hidden="true" />
+      <p className="visually-hidden" aria-live="polite">Now showing: {reel.label}</p>
       <header className="topbar">
         <a href="#top" className="identity"><strong>IN</strong><span>Ivaylo Nanev</span></a>
         <p>Atelier Codex <span>•</span> Studies in Motion</p>
@@ -195,32 +358,53 @@ export default function Home() {
 
       <section className="projector-stage" id="top">
         <aside className="reel-shelf left-shelf" aria-label="Portfolio reels">
-          {reels.map((reel, index) => <button className={`reel-control ${active === index ? "is-active" : ""}`} key={reel.key} id={`reel-${reel.key}`} onClick={() => loadReel(index)} aria-label={`${reel.number} ${reel.label}`} aria-current={active === index ? "true" : undefined} aria-controls="projection-screen"><span className="reel-meta"><b>{reel.number}</b>{reel.label}</span><Reel active={active === index} moving={movingReel === index} index={index} /></button>)}
+          {reels.map((item, index) => (
+            // "Loaded" sits beside the button, not in it, so the button's name is exactly its visible label.
+            <div className="reel-slot" key={item.key}>
+              <button className={`reel-control ${active === index ? "is-active" : ""}`} id={`reel-${item.key}`} onClick={() => loadReel(index)} aria-label={`${item.number} ${item.label}`} aria-current={active === index ? "true" : undefined} aria-controls="projection-screen"><span className="reel-meta"><b>{item.number}</b> {item.label}</span><Reel active={active === index} moving={active === index && activeKey > 0} index={index} /></button>
+              {active === index && <span className="reel-loaded" aria-hidden="true">Loaded</span>}
+            </div>
+          ))}
         </aside>
 
         <div className="projection-unit">
           <div className="film-edge top-edge" aria-hidden="true">{Array.from({ length: 9 }).map((_, i) => <i key={i} />)}</div>
-          <article className={`projection-screen ${changing ? "is-changing" : ""}`} id="projection-screen" aria-labelledby={`reel-${reels[active].key}`}>
+          <article className="projection-screen" id="projection-screen" ref={screenRef} tabIndex={-1} aria-labelledby={`reel-${reel.key}`}>
             <div className="film-grain" aria-hidden="true" />
             <div className="scratches" aria-hidden="true" />
+            <div className="cursor-light" ref={lightRef} aria-hidden="true" />
             <div className="codex-overlay" aria-hidden="true">
               <span className="measure measure-top">⅓ · ⅔ · proporzione</span>
-              <span className="measure measure-side">motus perpetuus · fol. {reels[active].number}</span>
-              <span className="codex-note note-a">la luce rivela<br />la forma</span>
+              <span className="measure measure-side">motus perpetuus · fol. {reel.number}</span>
+              <span className="codex-note note-a">la luce rivela la forma</span>
               <span className="codex-note note-b">studio del moto</span>
               <i className="compass-arc" />
               <i className="construction-axis axis-x" />
               <i className="construction-axis axis-y" />
             </div>
-            <ProjectedChapter chapter={reels[active].key} />
-            <span className="frame-counter">FOLIO {reels[active].number} · STUDY {String(active + 1).padStart(2, "0")}</span>
+            {leaving && <ProjectedChapter key={`chapter-${leaving.key}`} index={leaving.index} state="leave" reduced={reduced} />}
+            <ProjectedChapter key={`chapter-${activeKey}`} index={active} state={activeKey === 0 ? "idle" : "enter"} reduced={reduced} />
+            {activeKey > 0 && !reduced && (
+              <div className="change-burst" key={`burst-${activeKey}`} aria-hidden="true"><i className="burst-flare" /><i className="burst-grain" /><i className="burst-scratch" /></div>
+            )}
+            <div className="intro" aria-hidden="true">
+              <div className="intro-leader"><i className="intro-hand" /><span>3</span><span>2</span><span>1</span></div>
+            </div>
+            <p className="frame-counter">
+              <span aria-hidden="true">FOLIO 0<RollingDigit value={active + 1} /> · STUDY 0<RollingDigit value={active + 1} /></span>
+              <span className="visually-hidden">Folio {reel.number} · Study {study}</span>
+            </p>
           </article>
           <div className="film-edge bottom-edge" aria-hidden="true">{Array.from({ length: 9 }).map((_, i) => <i key={i} />)}</div>
         </div>
 
       </section>
 
-      <footer className="bottombar"><p>Designed & built by Ivaylo Nanev</p><p><span>←</span> Select a mechanism or use arrow keys <span>→</span></p><p>Folio {reels[active].number} / 07 · {reels[active].label}</p></footer>
+      <footer className="bottombar">
+        <p>Designed & built by Ivaylo Nanev</p>
+        <p><span>←</span> Select a mechanism or use arrow keys <span>→</span></p>
+        <p><span className="bar-folio" aria-hidden="true">Folio 0<RollingDigit value={active + 1} /> / 07 · {reel.label}</span><span className="visually-hidden">Folio {reel.number} / 07 · {reel.label}</span></p>
+      </footer>
     </main>
   );
 }
