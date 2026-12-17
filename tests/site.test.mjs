@@ -1,6 +1,7 @@
 // Checks the static export in dist/. Run with `npm test` (builds first).
 import assert from "node:assert/strict";
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
+import { gzipSync } from "node:zlib";
 import { join } from "node:path";
 import test from "node:test";
 
@@ -43,7 +44,7 @@ test("robots.txt, sitemap.xml and the Open Graph image are exported", () => {
 
 test("every reel button has an accessible name", () => {
   const buttons = html.match(/<button[^>]*class="reel-control[^"]*"[^>]*>/g) ?? [];
-  assert.equal(buttons.length, 7);
+  assert.equal(buttons.length, 4);
   for (const button of buttons) assert.match(button, /aria-label="[^"]+"/);
 });
 
@@ -110,7 +111,10 @@ function walkSource(dir) {
 
 // The personal address is assembled here so it never appears literally in the repository.
 const personalEmail = ["ethannanev", "gmail.com"].join("@");
-const banned = [personalEmail, "Vintage Unit Converter", "Hangman", "66 functions", "median about six days", "GSAP", "Starter Project", "Coffee Shop"];
+// Demo-account migration names and instructor names from the project repositories must never ship;
+// like the address above, they are assembled here so they do not appear literally in this repository.
+const sensitive = [["add", "ethan", "demo", "member"], ["provision", "ivaylo", "demo", "staff"], ["instructor", "name"]].map((parts) => parts.join("_"));
+const banned = [personalEmail, ...sensitive, "Vintage Unit Converter", "Hangman", "66 functions", "median about six days", "GSAP", "Starter Project", "Coffee Shop"];
 const appDir = new URL("../app/", import.meta.url).pathname;
 const appSource = walkSource(appDir).filter((file) => /\.(tsx?|css|mjs|js)$/.test(file)).map(read).join("\n");
 
@@ -142,7 +146,7 @@ test("reduced motion turns off chapter transitions and the intro", () => {
   assert.ok(reduced.length > 0, "no prefers-reduced-motion block in built CSS");
   assert.match(reduced, /\.chapter\[data-state/, "reduced-motion block does not cover [data-state] chapters");
   assert.match(reduced, /\.intro\b/, "reduced-motion block does not cover the intro");
-  for (const name of ["gear", "stratum", "ink-counter", "plate"]) {
+  for (const name of ["codex-drawing", "ink-counter", "plate", "project"]) {
     assert.match(reduced, new RegExp(`\\.${name}(?![\\w-])`), `reduced-motion block does not cover .${name}`);
   }
 });
@@ -165,7 +169,7 @@ const reelList = [...content.matchAll(/\{\s*key:\s*"(\w+)",\s*number:\s*"(\d+)",
   .map(([, key, number, label, subtitle]) => ({ key, number, label, subtitle }));
 
 test("chapter labels and reel buttons match the reel list in app/content.ts", () => {
-  assert.equal(reelList.length, 7, "could not read 7 reels from app/content.ts");
+  assert.equal(reelList.length, 4, "could not read 4 reels from app/content.ts");
   const buttons = [...html.matchAll(/<button[^>]*class="reel-control[^"]*"[^>]*>/g)].map(([tag]) => ({
     id: tag.match(/id="reel-([^"]+)"/)?.[1],
     label: tag.match(/aria-label="([^"]+)"/)?.[1],
@@ -177,13 +181,15 @@ test("chapter labels and reel buttons match the reel list in app/content.ts", ()
   assert.equal(label, `${first.number} ${first.label}${first.subtitle ? ` · ${first.subtitle}` : ""}`);
   // The client bundle ships the same list, in the same order, for the other chapters.
   const shipped = [...bundle.matchAll(/key:"(\w+)",number:"(\d+)",label:"([^"]+)"/g)].map(([, key, number, label]) => ({ key, number, label }));
-  assert.deepEqual(shipped.slice(0, 7), reelList.map(({ key, number, label }) => ({ key, number, label })));
+  assert.deepEqual(shipped.slice(0, 4), reelList.map(({ key, number, label }) => ({ key, number, label })));
+  // The bar's folio total follows the list: "/ 04".
+  assert.match(html, /Folio <!-- -->01<!-- --> \/ 0<!-- -->4/, "bottom bar folio total is not / 04");
 });
 
 const css = readFileSync(new URL("../app/globals.css", import.meta.url), "utf8");
 const pageSource = readFileSync(new URL("../app/page.tsx", import.meta.url), "utf8");
 const sharedSource = readFileSync(new URL("../app/chapters/shared.tsx", import.meta.url), "utf8");
-const stepperSource = readFileSync(new URL("../app/motion/useStepper.ts", import.meta.url), "utf8");
+const timingSource = readFileSync(new URL("../app/motion/timing.ts", import.meta.url), "utf8");
 const hookSource = readFileSync(new URL("../app/useReelTransition.ts", import.meta.url), "utf8");
 const msToken = (name) => {
   const match = css.match(new RegExp(`--${name}:\\s*(\\d+)ms`));
@@ -208,28 +214,24 @@ test("the longest chapter change finishes within 700ms", () => {
   assert.ok(msToken("dur-exit") <= 700, "exit is longer than 700ms");
 });
 
-test("intro overlay, next-reel button and diagram step controls are built", () => {
+test("intro overlay and the frame's Next button are built", () => {
   assert.match(html, /<div class="intro" aria-hidden="true">/, "aria-hidden .intro missing from index.html");
-  assert.match(html, /class="next-reel"[^>]*>Next: <!-- -->Proof/, "Next: button missing from the first chapter");
+  assert.match(html, /class="next-reel"[^>]*>Next: <!-- -->Work/, "Next: Work button missing from the first chapter");
   assert.ok(bundle.includes("Back to start"), "last reel's Back to start button missing");
-  // SyncFlow and Pulse Studio are not the first chapter, so their controls are in the client bundle.
-  for (const name of ["Previous step", "Next step"]) {
-    assert.match(bundle, new RegExp(`"aria-label":"${name}","aria-disabled":`), `${name} button (with aria-disabled) missing from the bundle`);
-  }
-  assert.ok(!/"aria-label":"(Previous|Next) step",disabled:/.test(bundle), "step buttons use the disabled attribute");
 });
 
-test("diagrams are hidden from assistive technology; the step list carries their content once", () => {
-  // Step titles were read three times (svg desc, step row, list); now the svg is aria-hidden with a
-  // one-sentence visually hidden caption, and only the step row marks the current step.
-  for (const name of ["GearTrain", "Section"]) {
-    const source = readFileSync(new URL(`../app/diagrams/${name}.tsx`, import.meta.url), "utf8");
-    assert.match(source, /<svg[^>]*aria-hidden="true"/, `${name} svg is not aria-hidden`);
-    assert.ok(!/role="img"|<desc/.test(source), `${name} svg still exposes role="img" or <desc>`);
-    assert.match(source, /className="visually-hidden"/, `${name} has no visually hidden caption`);
-  }
-  const list = sharedSource.slice(sharedSource.indexOf('<ol className="step-list">'));
-  assert.ok(!list.includes("aria-current"), "step list items still carry aria-current");
+test("drawings are hidden from assistive technology; buttons and Read as text carry their content", () => {
+  const drawing = readFileSync(new URL("../app/diagrams/CodexDrawing.tsx", import.meta.url), "utf8");
+  const view = readFileSync(new URL("../app/chapters/ProjectView.tsx", import.meta.url), "utf8");
+  assert.match(drawing, /<svg[^>]*aria-hidden="true"/, "drawing svg is not aria-hidden");
+  assert.ok(!/role="img"|<desc/.test(drawing), "drawing svg exposes role=\"img\" or <desc>");
+  assert.match(drawing, /aria-pressed=\{selected === node\.id\}/, "node buttons do not expose aria-pressed");
+  assert.match(drawing, /aria-describedby=\{captionId\}/, "node buttons are not described by the caption");
+  assert.match(view, /<summary>Read as text<\/summary>/, "Read as text disclosure missing");
+  assert.match(view, /aria-live="polite"/, "caption strip is not a polite live region");
+  assert.ok(bundle.includes("Read as text"), "Read as text missing from the bundle");
+  assert.ok(bundle.includes("Back to Work"), "Back to Work missing from the bundle");
+  for (const text of ["Schema", "Flow", "Draw again"]) assert.ok(bundle.includes(text), `${text} control missing from the bundle`);
 });
 
 test("frame keeps its marginalia, frame counter and original hint beside the Next button", () => {
@@ -241,18 +243,13 @@ test("frame keeps its marginalia, frame counter and original hint beside the Nex
   assert.match(pageSource, /classList\.contains\("next-reel"\)/, "arrow keys do not work after clicking Next");
 });
 
-test("auto-play is not paused by hover", () => {
-  assert.ok(!stepperSource.includes("pointerenter"), "useStepper pauses on pointerenter");
-  assert.match(stepperSource, /addEventListener\("pointerdown", pause\)/);
-});
-
 const stats = [...content.matchAll(/\{\s*value:\s*(\d+),(?:\s*suffix:\s*"([^"]*)",)?\s*label:\s*"([^"]+)"\s*\}/g)].map(([, value, suffix, label]) => ({ value: Number(value), suffix: suffix ?? "", label }));
 
-test("every Proof number has a source comment and ships in the bundle", () => {
+test("every Home ledger number has a source comment and ships in the bundle", () => {
   assert.equal(stats.length, 6, "could not read six stats from app/content.ts");
   const block = content.slice(content.indexOf("export const stats"), content.indexOf("export const statsNote"));
   assert.equal((block.match(/\/\/ source:/g) ?? []).length, 6, "each stat needs its own // source: comment");
-  assert.deepEqual(stats.map((s) => s.label), ["Commits", "Merged pull requests", "Postgres tables", "Row-level security policies", "SQL functions", "Automated tests"]);
+  assert.deepEqual(stats.map((s) => s.label), ["Commits", "Merged PRs", "Postgres tables", "RLS policies", "SQL functions", "Automated tests"]);
   // Verified totals: merges across all four projects (61 + 67 + 0 + 8); tests are test cases only (367 + 194 + 38 + 34 = 633).
   assert.deepEqual(stats.map((s) => `${s.value}${s.suffix}`), ["391", "136", "42", "61", "74", "600+"]);
   assert.match(content, /plus 214 database assertions \(pgTAP\)/, "the pgTAP assertions are not named in the footnote");
@@ -264,18 +261,80 @@ test("every Proof number has a source comment and ships in the bundle", () => {
   }
 });
 
-test("diagram timing: auto-play waits for the chapter and never outruns the ink", () => {
-  const interval = Number(stepperSource.match(/STEP_INTERVAL_MS\s*=\s*(\d+)/)?.[1]);
-  const settled = Number(stepperSource.match(/CHAPTER_SETTLED_MS\s*=\s*(\d+)/)?.[1]);
-  assert.ok(interval >= msToken("dur-ink"), `step interval ${interval}ms is shorter than --dur-ink`);
-  assert.equal(settled, msToken("beat"), "CHAPTER_SETTLED_MS differs from --beat");
-  // The chapter itself has settled (enter delay + enter) before the first step lights.
-  assert.ok(settled >= msToken("enter-delay") + msToken("dur-enter"), "diagrams start before the chapter has settled");
+const tsNumber = (name) => {
+  const match = timingSource.match(new RegExp(`export const ${name}\\s*=\\s*(\\d+)`));
+  assert.ok(match, `${name} not found in app/motion/timing.ts`);
+  return Number(match[1]);
+};
+
+test("drawing timing: finished within 4.7s, in step with the CSS tokens", () => {
+  const max = tsNumber("MAX_DRAW_MS");
+  assert.ok(max <= 4700, `MAX_DRAW_MS is ${max}ms`);
+  const phases = [...timingSource.matchAll(/(\w+): \[(\d+), (\d+), (\d+), (\d+)\]/g)].map(([, name, start, end, dur]) => ({ name, start: +start, end: +end, dur: +dur }));
+  assert.equal(phases.length, 5, "could not read the five drawing phases");
+  for (const phase of phases) {
+    assert.ok(phase.start + phase.dur <= phase.end, `${phase.name}: one stroke does not fit its window`);
+    assert.ok(phase.end <= max, `${phase.name} ends after MAX_DRAW_MS`);
+  }
+  assert.equal(tsNumber("CHAPTER_SETTLED_MS"), msToken("beat"), "CHAPTER_SETTLED_MS differs from --beat");
+  assert.equal(tsNumber("ZOOM_IN_MS"), msToken("dur-zoom-in"), "ZOOM_IN_MS differs from --dur-zoom-in");
+  assert.equal(tsNumber("ZOOM_OUT_MS"), msToken("dur-zoom-out"), "ZOOM_OUT_MS differs from --dur-zoom-out");
+  assert.ok(tsNumber("CHAPTER_SETTLED_MS") >= msToken("enter-delay") + msToken("dur-enter"), "counters start before the chapter has settled");
+  assert.ok(tsNumber("ZOOM_IN_MS") <= 700 && tsNumber("ZOOM_OUT_MS") <= 700, "plate zoom is longer than a chapter change");
 });
 
-test("the stepper reads the reduced-motion preference", () => {
-  assert.match(stepperSource, /matchMedia\(REDUCED_QUERY\)/, "useStepper does not call matchMedia");
-  assert.match(stepperSource, /\(prefers-reduced-motion: reduce\)/, "useStepper does not query prefers-reduced-motion");
+// Schema data: every drawing is an `export const name: Drawing = { ... }` in app/schemas/<project>.ts.
+const schemaDir = new URL("../app/schemas/", import.meta.url).pathname;
+const schemaFiles = ["syncflow", "pulse", "sixdays", "sales", "fixes"].map((name) => ({ name, source: readFileSync(join(schemaDir, `${name}.ts`), "utf8") }));
+
+function drawingsOf(source) {
+  const starts = [...source.matchAll(/export const (\w+): Drawing = \{/g)];
+  return starts.map((match, i) => {
+    const body = source.slice(match.index, starts[i + 1]?.index ?? source.length);
+    const nodesBlock = body.slice(body.indexOf("nodes: ["), body.indexOf("edges: ["));
+    const nodes = [...nodesBlock.matchAll(/\{ id: "([^"]+)"/g)].map((m) => m[1]);
+    const captions = (nodesBlock.match(/caption: "[^"]+"/g) ?? []).length;
+    const edgesBlock = body.slice(body.indexOf("edges: ["), body.indexOf("notes: ["));
+    const edges = [...edgesBlock.matchAll(/\{ from: "([^"]+)", to: "([^"]+)", kind: "(fk|flow)"/g)].map(([, from, to, kind]) => ({ from, to, kind }));
+    return { name: match[1], nodes, captions, edges };
+  });
+}
+
+test("schema data: ids are unique, every edge joins two drawn nodes, every node has a caption, facts carry sources", () => {
+  const all = schemaFiles.flatMap(({ name, source }) => {
+    assert.match(source, /\/\/ source: /, `app/schemas/${name}.ts has no // source: comment`);
+    return drawingsOf(source);
+  });
+  assert.equal(all.length, 7, "expected 7 drawings (SyncFlow and Pulse Studio schema + flow, Six Days, Sales, Fixes)");
+  for (const drawing of all) {
+    assert.ok(drawing.nodes.length > 0, `${drawing.name} has no nodes`);
+    assert.equal(new Set(drawing.nodes).size, drawing.nodes.length, `${drawing.name} has duplicate node ids`);
+    assert.equal(drawing.captions, drawing.nodes.length, `${drawing.name}: every node needs a caption`);
+    for (const edge of drawing.edges) {
+      assert.ok(drawing.nodes.includes(edge.from), `${drawing.name}: edge from unknown node ${edge.from}`);
+      assert.ok(drawing.nodes.includes(edge.to), `${drawing.name}: edge to unknown node ${edge.to}`);
+    }
+  }
+  // The counts stated in the drawings' notes and the report: SyncFlow 10 tables / 11 keys, Pulse Studio 14 tables / 16 keys.
+  const byName = Object.fromEntries(all.map((d) => [d.name, d]));
+  assert.deepEqual([byName.syncflowSchema.nodes.length, byName.syncflowSchema.edges.length], [10, 11]);
+  assert.deepEqual([byName.pulseSchema.nodes.length, byName.pulseSchema.edges.length], [14, 16]);
+  assert.ok(byName.syncflowSchema.edges.every((e) => e.kind === "fk") && byName.pulseSchema.edges.every((e) => e.kind === "fk"));
+  // Pulse Studio's flow has no arrow from Staff (B) to Outreach (D).
+  const pulseFlow = byName.pulseFlow;
+  const lane = (id) => pulseFlow.nodes.includes(id) ? id : null;
+  assert.ok(!pulseFlow.edges.some((e) => ["record", "attendance_records", "correction"].includes(e.from) && ["evaluate", "review", "approve", "send", "notify", "complete"].includes(lane(e.to))), "Pulse flow draws a B → D arrow");
+});
+
+test("schema files hold no addresses or sensitive names", () => {
+  for (const { name, source } of schemaFiles) {
+    assert.ok(!source.includes("@"), `app/schemas/${name}.ts contains "@"`);
+  }
+});
+
+test("JavaScript stays within 205,000 bytes gzipped", () => {
+  const total = allFiles.filter((file) => file.endsWith(".js")).reduce((sum, file) => sum + gzipSync(readFileSync(file), { level: 9 }).length, 0);
+  assert.ok(total <= 205000, `JS is ${total} bytes gzipped`);
 });
 
 test("no animation library dependency", () => {
