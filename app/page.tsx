@@ -3,32 +3,27 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import About from "./chapters/About";
 import Contact from "./chapters/Contact";
-import MoreWork from "./chapters/MoreWork";
-import Proof from "./chapters/Proof";
-import Pulse from "./chapters/Pulse";
-import SyncFlow from "./chapters/SyncFlow";
-import Toolkit from "./chapters/Toolkit";
-import { reels, type ReelKey } from "./content";
+import Home from "./chapters/Home";
+import Work from "./chapters/Work";
+import type { ChapterProps } from "./chapters/shared";
+import { reels, workItems, type ReelKey, type Slug } from "./content";
+import { useProjectFocus } from "./motion/useProjectFocus";
 import { useDocumentPause, useReelTransition } from "./useReelTransition";
 
-function Reel({ active, moving, index }: { active: boolean; moving: boolean; index: number }) {
+function Reel({ active, moving, reel }: { active: boolean; moving: boolean; reel: ReelKey }) {
   return (
     <span className={`reel-object ${active ? "is-loaded" : ""} ${moving ? "is-moving" : ""}`} aria-hidden="true">
       <svg className="machine-sketch" viewBox="0 0 100 100">
         <circle cx="50" cy="50" r="44" className="construction" />
         <circle cx="50" cy="50" r="5" />
-        {index === 0 && <><circle cx="50" cy="50" r="25" /><path d="M50 25v50M25 50h50M32 32l36 36M68 32 32 68" /></>}
-        {/* 02 Proof: an open ledger and quill */}
-        {index === 1 && <><path d="M20 32c10-4 20-4 30 2 10-6 20-6 30-2v38c-10-4-20-4-30 2-10-6-20-6-30-2Z" /><path d="M50 34v38M26 42h17M26 50h17M26 58h13M57 42h17M57 50h12M57 58h15M74 16 60 40" /></>}
-        {/* 03 SyncFlow: a gear train */}
-        {index === 2 && <><circle cx="34" cy="56" r="16" /><circle cx="61" cy="43" r="11" /><circle cx="78" cy="60" r="7" /><path d="M34 37v-4m0 42v4M15 56h-4m42 0h4M61 29v-3m0 31v3M47 43h-3m31 0h3M34 50v12M28 56h12M61 39v8M57 43h8" /></>}
-        {/* 04 Pulse Studio: a section through four strata */}
-        {index === 3 && <><path d="M18 44c21-4 43 4 64-1M18 57c21-4 43 4 64-1M18 70c21-4 43 4 64-1M18 44v26M82 43v26" /><path d="M23 44V33h10v11M37 44V29h10v15M52 44V35h10v9M66 43V31h10v12M24 50l8 5m6-5 8 5m6-5 8 5m6-5 8 5" /></>}
-        {/* 05 More Work: three plates */}
-        {index === 4 && <><path d="M17 38h28v36H17ZM36 31h28v36H36M55 24h28v36H55" /><path d="M21 46h20M21 52h14M59 32h20M59 38h12" /></>}
-        {/* 06 Toolkit: dividers and a square */}
-        {index === 5 && <><circle cx="56" cy="22" r="4" /><path d="M54 26 40 78M58 26l14 52M45 60c7 4 15 4 22 0M20 28v46h18M20 40h5M20 52h5M20 64h5" /></>}
-        {index === 6 && <><path d="M50 18c21 0 32 15 32 32S68 82 50 82 18 68 18 50c0-13 10-23 23-23 14 0 24 10 24 23 0 10-7 17-16 17-8 0-14-6-14-14 0-6 5-11 11-11 5 0 9 4 9 9" /></>}
+        {/* 01 Home: a compass rose */}
+        {reel === "home" && <><circle cx="50" cy="50" r="25" /><path d="M50 25v50M25 50h50M32 32l36 36M68 32 32 68" /></>}
+        {/* 02 Work: a drafting square with three stacked plates */}
+        {reel === "work" && <><path d="M20 20v60h34M26 20v54h28M20 20h6M54 74v6" /><path d="M50 24h30v20M80 24v0M44 32h30v20M74 32v20M38 40h30v22H38Z" /><path d="M42 47h18M42 53h12" /></>}
+        {/* 03 About: dividers and a square */}
+        {reel === "about" && <><circle cx="56" cy="22" r="4" /><path d="M54 26 40 78M58 26l14 52M45 60c7 4 15 4 22 0M20 28v46h18M20 40h5M20 52h5M20 64h5" /></>}
+        {/* 04 Contact: a spiral */}
+        {reel === "contact" && <><path d="M50 18c21 0 32 15 32 32S68 82 50 82 18 68 18 50c0-13 10-23 23-23 14 0 24 10 24 23 0 10-7 17-16 17-8 0-14-6-14-14 0-6 5-11 11-11 5 0 9 4 9 9" /></>}
       </svg>
     </span>
   );
@@ -39,7 +34,7 @@ function arrowKeysSwitchReels(element: Element | null) {
   return !element || element === document.body || element.classList.contains("reel-control") || element.classList.contains("next-reel");
 }
 
-/** Units digit of the folio number, drawn as a 1–7 strip that rolls to the current value. Decorative: the text sits beside it in a visually hidden span. */
+/** Units digit of the folio number, drawn as a 1–N strip that rolls to the current value. Decorative: the text sits beside it in a visually hidden span. */
 function RollingDigit({ value }: { value: number }) {
   return (
     <span className="digit-roll" aria-hidden="true">
@@ -50,28 +45,39 @@ function RollingDigit({ value }: { value: number }) {
   );
 }
 
-const chapters: Record<ReelKey, { component: (props: { index: number }) => React.ReactNode; className: string }> = {
-  opening: { component: About, className: "opening-chapter" },
-  proof: { component: Proof, className: "proof-chapter" },
-  syncflow: { component: SyncFlow, className: "project-chapter syncflow-chapter" },
-  pulse: { component: Pulse, className: "project-chapter pulse-chapter" },
-  more: { component: MoreWork, className: "more-chapter" },
-  toolkit: { component: Toolkit, className: "toolkit-chapter" },
+const chapters: Record<ReelKey, { component: (props: ChapterProps) => React.ReactNode; className: string }> = {
+  home: { component: Home, className: "opening-chapter home-chapter" },
+  work: { component: Work, className: "work-chapter" },
+  about: { component: About, className: "about-chapter" },
   contact: { component: Contact, className: "contact-chapter" },
 };
 
-function ProjectedChapter({ index, state }: { index: number; state: "idle" | "enter" | "leave" }) {
-  const { component: Body, className } = chapters[reels[index].key];
+function ProjectedChapter({ state, ...props }: ChapterProps & { state: "idle" | "enter" | "leave" }) {
+  const { component: Body, className } = chapters[reels[props.index].key];
   const leaving = state === "leave";
   return (
     <div className={`chapter ${className}`} data-state={state} aria-hidden={leaving || undefined} inert={leaving || undefined}>
-      <Body index={index} />
+      <Body {...props} />
     </div>
   );
 }
 
-export default function Home() {
+/** URL hash for a reel, or for a project on the Work reel: #home, #work, #work-syncflow, … */
+const hashFor = (reel: ReelKey, project: Slug | null) => (project ? `work-${project}` : reel);
+
+function parseHash(hash: string): { reel: number; project: Slug | null } | null {
+  const name = hash.replace(/^#/, "");
+  const reel = reels.findIndex((item) => item.key === name);
+  if (reel >= 0) return { reel, project: null };
+  const project = workItems.find((item) => `work-${item.slug}` === name);
+  if (project) return { reel: reels.findIndex((item) => item.key === "work"), project: project.slug };
+  return null;
+}
+
+export default function Page() {
   const { active, activeKey, leaving, go, reduced } = useReelTransition(220);
+  const focus = useProjectFocus(reduced);
+  const { reset } = focus;
   const [soundOn, setSoundOn] = useState(false);
   const audioRef = useRef<AudioContext | null>(null);
   const houseRef = useRef<HTMLElement>(null);
@@ -82,9 +88,39 @@ export default function Home() {
 
   const loadReel = useCallback((index: number) => {
     if (index === active) return false;
+    reset(null);
     go(index);
     return true;
-  }, [active, go]);
+  }, [active, go, reset]);
+
+  const goTo = useCallback((key: ReelKey) => { loadReel(reels.findIndex((item) => item.key === key)); }, [loadReel]);
+
+  // Hash: read once on load and on every hashchange; written with replaceState, so Back leaves the site as before.
+  // The handlers read go/reset through a ref, so a change of the reduced-motion preference does not re-read the hash.
+  const navigate = useRef({ go, reset });
+  useEffect(() => { navigate.current = { go, reset }; }, [go, reset]);
+  // Set while a navigation from the hash is pending, so the stale state of that render is not written back.
+  const fromHash = useRef(true);
+  useEffect(() => {
+    const apply = (initial: boolean) => {
+      const target = parseHash(window.location.hash);
+      if (initial) fromHash.current = Boolean(target);
+      if (!target) return;
+      navigate.current.go(target.reel);
+      navigate.current.reset(target.project);
+    };
+    apply(true);
+    const onHashChange = () => apply(false);
+    window.addEventListener("hashchange", onHashChange);
+    return () => window.removeEventListener("hashchange", onHashChange);
+  }, []);
+
+  useEffect(() => {
+    if (fromHash.current) { fromHash.current = false; return; }
+    const hash = `#${hashFor(reels[active].key, focus.project)}`;
+    if (window.location.hash === hash || (!window.location.hash && hash === "#home")) return;
+    window.history.replaceState(null, "", hash);
+  }, [active, focus.project]);
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -123,9 +159,8 @@ export default function Home() {
     return skip;
   }, []);
 
-  // Cursor light, beam and plate parallax: fine pointers only. The variables are
-  // written on the elements that read them (the light, the beam and the screen,
-  // whose only reader is .plate), not on the page root. A frame is requested only from pointermove, so nothing runs
+  // Cursor light and beam: fine pointers only. The variables are written on the
+  // elements that read them (the light and the beam), not on the page root. A frame is requested only from pointermove, so nothing runs
   // while the pointer is still, and the screen's position is measured again only
   // after a resize or scroll.
   useEffect(() => {
@@ -147,9 +182,6 @@ export default function Home() {
       const py = ((y / window.innerHeight) * 2 - 1).toFixed(3);
       beam.style.setProperty("--px", px);
       beam.style.setProperty("--py", py);
-      // Plates on the screen (the SyncFlow screenshot) drift up to 6px with the same values.
-      screen.style.setProperty("--px", px);
-      screen.style.setProperty("--py", py);
     };
     const onMove = (event: PointerEvent) => {
       x = event.clientX;
@@ -209,7 +241,7 @@ export default function Home() {
           {reels.map((item, index) => (
             // "Loaded" sits beside the button, not in it, so the button's name is exactly its visible label.
             <div className="reel-slot" key={item.key}>
-              <button className={`reel-control ${active === index ? "is-active" : ""}`} id={`reel-${item.key}`} onClick={() => loadReel(index)} aria-label={`${item.number} ${item.label}`} aria-current={active === index ? "true" : undefined} aria-controls="projection-screen"><span className="reel-meta"><b>{item.number}</b> {item.label}</span><Reel active={active === index} moving={active === index && activeKey > 0} index={index} /></button>
+              <button className={`reel-control ${active === index ? "is-active" : ""}`} id={`reel-${item.key}`} onClick={() => loadReel(index)} aria-label={`${item.number} ${item.label}`} aria-current={active === index ? "true" : undefined} aria-controls="projection-screen"><span className="reel-meta"><b>{item.number}</b> {item.label}</span><Reel active={active === index} moving={active === index && activeKey > 0} reel={item.key} /></button>
               {active === index && <span className="reel-loaded" aria-hidden="true">Loaded</span>}
             </div>
           ))}
@@ -230,8 +262,8 @@ export default function Home() {
               <i className="construction-axis axis-x" />
               <i className="construction-axis axis-y" />
             </div>
-            {leaving && <ProjectedChapter key={`chapter-${leaving.key}`} index={leaving.index} state="leave" />}
-            <ProjectedChapter key={`chapter-${activeKey}`} index={active} state={activeKey === 0 ? "idle" : "enter"} />
+            {leaving && <ProjectedChapter key={`chapter-${leaving.key}`} index={leaving.index} state="leave" focus={focus} goTo={goTo} reduced={reduced} />}
+            <ProjectedChapter key={`chapter-${activeKey}`} index={active} state={activeKey === 0 ? "idle" : "enter"} focus={focus} goTo={goTo} reduced={reduced} />
             {activeKey > 0 && !reduced && (
               <div className="change-burst" key={`burst-${activeKey}`} aria-hidden="true"><i className="burst-flare" /><i className="burst-grain" /><i className="burst-scratch" /></div>
             )}
@@ -256,7 +288,7 @@ export default function Home() {
       <footer className="bottombar">
         <p>Designed & built by Ivaylo Nanev</p>
         <p><span>←</span> Select a mechanism or use arrow keys <span>→</span></p>
-        <p><span className="bar-folio" aria-hidden="true">Folio 0<RollingDigit value={active + 1} /> / 07 · {reel.label}</span><span className="visually-hidden">Folio {reel.number} / 07 · {reel.label}</span></p>
+        <p><span className="bar-folio" aria-hidden="true">Folio 0<RollingDigit value={active + 1} /> / 0{reels.length} · {reel.label}</span><span className="visually-hidden">Folio {reel.number} / 0{reels.length} · {reel.label}</span></p>
       </footer>
     </main>
   );

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { CHAPTER_SETTLED_MS } from "./useStepper";
+import { CHAPTER_SETTLED_MS } from "./timing";
 
 const DURATION = 1200;
 const easeOutExpo = (t: number) => (t >= 1 ? 1 : 1 - 2 ** (-10 * t));

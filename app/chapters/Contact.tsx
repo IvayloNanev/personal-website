@@ -1,7 +1,7 @@
 import { contact } from "../content";
-import { ChapterLabel, ExternalArrow, NewTab, step } from "./shared";
+import { ChapterLabel, ExternalArrow, NewTab, step, type ChapterProps } from "./shared";
 
-export default function Contact({ index }: { index: number }) {
+export default function Contact({ index }: ChapterProps) {
   return (
     <>
       <ChapterLabel index={index} />
