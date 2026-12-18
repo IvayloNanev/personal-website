@@ -10,11 +10,11 @@ export const fixesSketch: Drawing = {
   kind: "sketch",
   construction: [[400, 10, 400, 460], [20, 318, 380, 318]],
   nodes: [
-    { id: "shapeA", label: "shape", x: 30, y: 170, w: 80, h: 50, caption: "a diagram shape where the connection starts." },
+    { id: "shapeA", label: "shape", name: "start shape", x: 30, y: 170, w: 80, h: 50, caption: "a diagram shape where the connection starts." },
     // source: diagram-js/lib/features/bendpoints/BendpointUtil.js:37 (SEGMENT_ALIGNMENT_TOLERANCE = 3), :47, :51
     { id: "segment", label: "a near-level segment", x: 130, y: 176, w: 160, h: 38, shape: "none",
       caption: "connection ends are cropped separately, so a 'straight' segment can sit a pixel or two off level, and it got no drag handle. Now any segment within 3 px of level or plumb gets one." },
-    { id: "shapeB", label: "shape", x: 300, y: 170, w: 80, h: 50, caption: "the shape where the connection ends." },
+    { id: "shapeB", label: "shape", name: "end shape", x: 300, y: 170, w: 80, h: 50, caption: "the shape where the connection ends." },
     { id: "before", label: "before the fix", x: 30, y: 330, w: 350, h: 70, shape: "none", caption: "before the fix: the same segment, off level by a hair, had no handle to drag." },
     // source: excalidraw/packages/excalidraw/charts/charts.parse.ts:26-31 (hasEmptyCorner); tests/charts.test.tsx:59-61
     { id: "csv", label: "pasted CSV", x: 430, y: 60, w: 170, h: 100, caption: "a table whose top-left cell is empty and whose column headers are years." },

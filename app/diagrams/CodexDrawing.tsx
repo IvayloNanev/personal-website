@@ -16,7 +16,7 @@ type NoteArt = { key: string; for?: string; strokes: Stroke[]; words: Words[] };
 const vars = (item: Timed) => ({ "--d": `${item.d}ms`, "--t": `${item.t}ms` }) as React.CSSProperties;
 const pct = (value: number, of: number) => `${((value / of) * 100).toFixed(3)}%`;
 /** A label as one line: "product_c_\npolicy_answers" → "product_c_policy_answers", "NYC Open Data\n43nn-pn8j" → "NYC Open Data 43nn-pn8j". */
-const nameOf = (node: Node) => node.label.replace(/_\n/g, "_").replace(/\n/g, " ");
+const nameOf = (node: Node) => node.name ?? node.label.replace(/_\n/g, "_").replace(/\n/g, " ");
 
 /** Everything the drawing needs, with its timing. Pure: the same drawing always gives the same art. */
 function build(drawing: Drawing) {
@@ -178,7 +178,7 @@ function build(drawing: Drawing) {
     const dy = inset.cy - from[1];
     const len = Math.hypot(dx, dy);
     const to: [number, number] = [inset.cx - (dx / len) * inset.r, inset.cy - (dy / len) * inset.r];
-    const rowTop = inset.cy - ((inset.rows.length - 1) * 13) / 2 + 4;
+    const rowTop = inset.cy - ((inset.rows.length - 1) * 14) / 2 + 4;
     notes.push({
       key: "inset",
       for: inset.for,
@@ -188,7 +188,7 @@ function build(drawing: Drawing) {
         { key: "h", path: line(inset.cx + inset.r * 0.71, inset.cy + inset.r * 0.71, inset.cx + inset.r * 0.71 + 14, inset.cy + inset.r * 0.71 + 14, rand, 0.3), d, t },
       ],
       words: [
-        ...inset.rows.map((text, k) => ({ key: `r${k}`, x: inset.cx, y: rowTop + k * 13, text, cls: "cd-col cd-inset-row", anchor: "middle" as const, d, t })),
+        ...inset.rows.map((text, k) => ({ key: `r${k}`, x: inset.cx, y: rowTop + k * 14, text, cls: "cd-col cd-inset-row", anchor: "middle" as const, d, t })),
         ...inset.title.split("\n").map((text, k) => ({ key: `t${k}`, x: inset.cx - inset.r - 10, y: inset.cy + k * 16, text, cls: "cd-note", anchor: "end" as const, rot: -1.5, d, t })),
         { key: "g", x: inset.cx - inset.r - 10, y: inset.cy + inset.title.split("\n").length * 16 + 4, text: inset.label, cls: "cd-note cd-note-latin", anchor: "end", rot: -1.5, d, t },
       ],
@@ -354,11 +354,11 @@ export function DrawingText({ drawing }: { drawing: Drawing }) {
   if (drawing.kind === "schema") {
     return (
       <div className="drawing-text">
-        <h4>Tables</h4>
+        <h3>Tables</h3>
         <ul>{drawing.nodes.map((node) => <li key={node.id}><b>{nameOf(node)}</b>{node.cols ? ` (${node.cols.join("; ")})` : ""}: {node.caption}</li>)}</ul>
-        <h4>Relations</h4>
+        <h3>Relations</h3>
         <ul>{drawing.edges.map((edge, i) => <li key={i}>{nameOf(byId.get(edge.from)!)} → {nameOf(byId.get(edge.to)!)}{edge.kind === "fk1" ? " (one-to-one)" : ""}{edge.label ? ` (${edge.label})` : ""}</li>)}</ul>
-        {drawing.notes.length > 0 && <><h4>Notes</h4><ul>{drawing.notes.map((note) => <li key={note.text}>{note.text}</li>)}{drawing.inset && <li>{drawing.inset.title}: {drawing.inset.rows.join(", ")}</li>}</ul></>}
+        {drawing.notes.length > 0 && <><h3>Notes</h3><ul>{drawing.notes.map((note) => <li key={note.text}>{note.text}</li>)}{drawing.inset && <li>{drawing.inset.title}: {drawing.inset.rows.join(", ")}</li>}</ul></>}
       </div>
     );
   }
@@ -366,7 +366,7 @@ export function DrawingText({ drawing }: { drawing: Drawing }) {
   return (
     <div className="drawing-text">
       <ol>{order.map((node) => <li key={node.id}><b>{nameOf(node)}</b>{node.cols ? ` (${node.cols.join("; ")})` : ""}: {node.caption}</li>)}</ol>
-      {drawing.notes.length > 0 && <><h4>Notes</h4><ul>{drawing.notes.map((note) => <li key={note.text}>{note.text}</li>)}</ul></>}
+      {drawing.notes.length > 0 && <><h3>Notes</h3><ul>{drawing.notes.map((note) => <li key={note.text}>{note.text}</li>)}</ul></>}
     </div>
   );
 }

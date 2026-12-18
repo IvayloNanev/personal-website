@@ -10,6 +10,8 @@ export const VIEW_H = 470;
 export type Node = {
   id: string;
   label: string;
+  /** Name for its button, captions and "Read as text", where two nodes share a drawn label. Defaults to the label. */
+  name?: string;
   x: number;
   y: number;
   w: number;

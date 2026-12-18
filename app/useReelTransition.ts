@@ -40,17 +40,18 @@ export function useReelTransition(exitMs = 220) {
   const [state, setState] = useState<TransitionState>({ active: 0, activeKey: 0, leaving: null });
   const timer = useRef<number | undefined>(undefined);
 
-  const go = useCallback((index: number) => {
+  /** `instant`: no exit for the previous chapter (a link opened with the page). */
+  const go = useCallback((index: number, instant = false) => {
     window.clearTimeout(timer.current);
     setState((current) => {
       if (index === current.active) return current;
       return {
         active: index,
         activeKey: current.activeKey + 1,
-        leaving: reduced ? null : { index: current.active, key: current.activeKey },
+        leaving: reduced || instant ? null : { index: current.active, key: current.activeKey },
       };
     });
-    if (!reduced) timer.current = window.setTimeout(() => setState((current) => ({ ...current, leaving: null })), exitMs);
+    if (!reduced && !instant) timer.current = window.setTimeout(() => setState((current) => ({ ...current, leaving: null })), exitMs);
   }, [exitMs, reduced]);
 
   useEffect(() => () => window.clearTimeout(timer.current), []);

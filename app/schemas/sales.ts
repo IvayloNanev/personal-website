@@ -19,7 +19,7 @@ export const salesFlow: Drawing = {
     { id: "merge", label: "Merge", x: 326, y: 46, w: 92, cols: ["one list"],
       caption: "rows from every file go into one list before they are checked, so duplicates across files are found." },
     // source: sales-coordinator-project/lib/sales.js:397 validateRecords, :435-436 date, :449 quantity, :450 revenue, :461 discount warning
-    { id: "validate", label: "Validate", x: 500, y: 20, w: 240, h: 150, shape: "sieve", cols: ["date: YYYY-MM-DD or MM/DD/YYYY", "quantity > 0, whole", "revenue ≥ 0", "discount 0–1 (else a warning)"],
+    { id: "validate", label: "Validate", x: 490, y: 20, w: 262, h: 150, shape: "sieve", cols: ["date: YYYY-MM-DD or MM/DD/YYYY", "quantity > 0, whole", "revenue ≥ 0", "discount 0–1 (else a warning)"],
       caption: "every row passes through the same rules. A bad discount is only a warning; a bad date, quantity or revenue rejects the row." },
     { id: "valid", label: "valid", x: 470, y: 236, w: 92, shape: "bin", caption: "rows that passed, used for the report." },
     // source: sales-coordinator-project/app/components/ValidationResults.jsx (each invalid row listed with file, row, order, issue)

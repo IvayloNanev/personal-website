@@ -28,6 +28,13 @@ export const metadata: Metadata = {
   icons: { icon: "/favicon.svg" },
 };
 
+/**
+ * Runs before first paint: a link to a reel or a project (#work, #work-syncflow, …) hides the chapter until the page
+ * has opened it (app/page.tsx and ProjectView remove data-deep), so the first screen never shows Home and then jumps.
+ * Removed after 3s whatever happens, so a failed script never leaves the screen blank.
+ */
+const deepLink = `(function(){var d=document.documentElement;if(/^#(work|about|contact)(-[a-z-]+)?$/.test(location.hash)){d.setAttribute("data-deep","");setTimeout(function(){d.removeAttribute("data-deep")},3000)}})()`;
+
 /** Faces declared in globals.css; preloaded so they arrive before first paint. */
 const fonts = [
   "inter-latin-400-normal",
@@ -41,8 +48,9 @@ const fonts = [
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="en">
+    <html lang="en" suppressHydrationWarning>
       <head>
+        <script dangerouslySetInnerHTML={{ __html: deepLink }} />
         {fonts.map((name) => <link key={name} rel="preload" href={`/fonts/${name}.woff2`} as="font" type="font/woff2" crossOrigin="" />)}
       </head>
       <body>{children}</body>

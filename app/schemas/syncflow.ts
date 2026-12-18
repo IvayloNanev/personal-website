@@ -76,12 +76,12 @@ export const syncflowSchema: Drawing = {
     // source: syncflow/db/*.sql: 14 "enable row level security", one per table
     { x: 214, y: 438, text: "row-level security on all 14" },
     // source: syncflow/db/ai-usage.sql:2, durable-ai-attempts.sql:2, shared-analysis-lease.sql:1, team-invitations.sql:2
-    { x: 214, y: 456, text: "not drawn: ai_limits · ai_attempts · analysis_leases · invitations", size: 11 },
+    { x: 214, y: 456, text: "not drawn: ai_limits · ai_attempts · analysis_leases · invitations", size: 11.5 },
   ],
   inset: {
     // source: syncflow/requests/shared-store.js:20 (openRequestStore(':memory:', { initialState: data?.state })),
     // requests/store.js:7 (node:sqlite), :37 events, :38 commands, :39 analysis_runs, :41 review_heads
-    for: "requests", cx: 712, cy: 400, r: 52, label: "ingrandimento",
+    for: "requests", cx: 712, cy: 400, r: 54, label: "ingrandimento",
     title: "requests.state —\na small SQLite engine inside",
     rows: ["events", "commands", "analysis_runs", "review_heads"],
   },

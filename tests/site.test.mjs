@@ -365,3 +365,45 @@ test("no animation library dependency", () => {
   const deps = { ...pkg.dependencies, ...pkg.devDependencies };
   for (const name of ["gsap", "motion", "framer-motion", "lenis", "@studio-freight/lenis"]) assert.ok(!(name in deps), `${name} is a dependency`);
 });
+
+test("Read as text is a keyboard-scrollable region; a long caption takes focus; the sketch has its own hint", () => {
+  const view = readFileSync(new URL("../app/chapters/ProjectView.tsx", import.meta.url), "utf8");
+  assert.match(view, /className="read-as-text-body" tabIndex=\{0\} role="region" aria-label="Drawing as text"/, "Read as text body cannot be scrolled from the keyboard");
+  assert.match(view, /className="drawing-caption"[^>]*tabIndex=\{captionScrolls \? 0 : undefined\}/, "a scrolling caption does not take focus");
+  assert.match(view, /"Select a part of the sketch to see what changed\."/, "Fixes in the open has no sketch hint");
+  assert.match(view, /aria-expanded=\{factsOpen\}/, "the Facts disclosure does not expose its state");
+});
+
+test("a link to a reel or project shows nothing until its page is in place (no layout shift)", () => {
+  const layout = readFileSync(new URL("../app/layout.tsx", import.meta.url), "utf8");
+  const view = readFileSync(new URL("../app/chapters/ProjectView.tsx", import.meta.url), "utf8");
+  assert.match(html, /<script>\(function\(\)\{var d=document\.documentElement;[^<]*data-deep[^<]*setTimeout/, "inline deep-link script missing from <head>");
+  assert.match(layout, /suppressHydrationWarning/);
+  assert.match(css, /html\[data-deep\] :is\(\.chapter, \.frame-foot, \.bar-folio\) \{ visibility: hidden; \}/);
+  assert.match(css, /html\[data-deep\] :is\(\.projector-stage, \.bottombar\) \{ visibility: hidden; \}/);
+  assert.match(pageSource, /revealDeepLink\(\)/, "page.tsx never shows a linked reel");
+  assert.match(view, /revealDeepLink\(\)/, "ProjectView never shows a linked project");
+  assert.match(pageSource, /navigate\.current\.go\(target\.reel, initial\)/, "the first chapter change from a link plays an exit");
+});
+
+test("drawing text is never set below 11.5 units (10px or more at 1:1 and wherever Fit is the default)", () => {
+  const view = readFileSync(new URL("../app/chapters/ProjectView.tsx", import.meta.url), "utf8");
+  assert.match(view, /const MIN_TEXT_UNITS = 11\.5;/);
+  const sizes = [...css.matchAll(/\.cd-[\w-]+ \{[^}]*?(?:font: [^;]*?|font-size: )([\d.]+)px/g)].map((m) => Number(m[1]));
+  assert.ok(sizes.length >= 8, "could not read the drawing text sizes from globals.css");
+  for (const size of sizes) assert.ok(size >= 11.5, `a drawing text class is ${size}px`);
+  for (const { name, source } of schemaFiles) {
+    for (const [, size] of source.matchAll(/size: ([\d.]+)/g)) assert.ok(Number(size) >= 11.5, `app/schemas/${name}.ts sets a ${size}-unit text`);
+  }
+});
+
+test("every node in a drawing has its own name (buttons, captions, Read as text)", () => {
+  for (const { name, source } of schemaFiles) {
+    for (const drawing of source.split(/export const \w+: Drawing = /).slice(1)) {
+      const nodesBlock = drawing.slice(drawing.indexOf("nodes: ["), drawing.indexOf("edges: ["));
+      const names = [...nodesBlock.matchAll(/\{ id: "[^"]+", label: "([^"]+)"(?:, name: "([^"]+)")?/g)].map(([, label, alias]) => alias ?? label.replace(/_\\n/g, "_").replace(/\\n/g, " "));
+      assert.ok(names.length > 0, `app/schemas/${name}.ts: no nodes read`);
+      assert.equal(new Set(names).size, names.length, `app/schemas/${name}.ts: two nodes share a name (${names.join(", ")})`);
+    }
+  }
+});

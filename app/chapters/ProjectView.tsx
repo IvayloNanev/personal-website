@@ -5,12 +5,13 @@ import { workItems, type Slug } from "../content";
 import CodexDrawing, { DrawingText, captionFor } from "../diagrams/CodexDrawing";
 import { drawings } from "../schemas";
 import { VIEW_H, VIEW_W } from "../schemas/types";
+import { revealDeepLink } from "../motion/deepLink";
 import { ExternalLink, type ChapterProps } from "./shared";
 
-/** Below this rendered size (px) the drawing's column text is too small to read: the drawing opens at 1:1. */
-const MIN_COL_PX = 10;
-/** Font size of the column text in drawing units (.cd-col in globals.css). */
-const COL_UNITS = 12.5;
+/** Below this rendered size (px) the drawing's text is too small to read: the drawing opens at 1:1. */
+const MIN_TEXT_PX = 10;
+/** Smallest text in any drawing, in drawing units (.cd-plate and .cd-inset-row in globals.css, `size` in app/schemas). At 1:1 (720px) it renders at 10.35px. */
+const MIN_TEXT_UNITS = 11.5;
 /** The drawing has to be this much in view before it starts to ink itself. */
 const IN_VIEW = 0.4;
 
@@ -38,6 +39,10 @@ export default function ProjectView({ slug, focus, reduced }: ChapterProps & { s
   const chosen = useRef(false);
   const [inView, setInView] = useState(() => !narrow());
   const [factsScroll, setFactsScroll] = useState(false);
+  // Very short screens fold the facts into a "Facts" disclosure, so the drawing gets the height (globals.css).
+  const [factsOpen, setFactsOpen] = useState(false);
+  const [captionScrolls, setCaptionScrolls] = useState(false);
+  const captionRef = useRef<HTMLParagraphElement>(null);
   const rootRef = useRef<HTMLDivElement>(null);
   const titleRef = useRef<HTMLHeadingElement>(null);
   const plateRef = useRef<HTMLDivElement>(null);
@@ -119,12 +124,14 @@ export default function ProjectView({ slug, focus, reduced }: ChapterProps & { s
       const small = narrow() || (() => {
         // Layout size, not the on-screen box: during the zoom the page is scaled down.
         const fitted = Math.min(plate.clientWidth - 12, ((plate.clientHeight - 12) * VIEW_W) / VIEW_H);
-        return (fitted / VIEW_W) * COL_UNITS < MIN_COL_PX;
+        return (fitted / VIEW_W) * MIN_TEXT_UNITS < MIN_TEXT_PX;
       })();
       setCramped(small);
       if (!chosen.current) setFit(!small);
     };
     measure();
+    // A link that opened this project hid the chapter until now; it is shown in its final layout.
+    revealDeepLink();
     const observer = new ResizeObserver(measure);
     observer.observe(plate);
     return () => observer.disconnect();
@@ -161,7 +168,10 @@ export default function ProjectView({ slug, focus, reduced }: ChapterProps & { s
       if (event.key !== "Escape" || event.defaultPrevented) return;
       event.preventDefault();
       const text = textRef.current;
-      if (text?.open) {
+      if (factsOpen) {
+        setFactsOpen(false);
+        rootRef.current?.querySelector<HTMLButtonElement>(".facts-toggle")?.focus();
+      } else if (text?.open) {
         text.open = false;
         if (text.contains(document.activeElement)) text.querySelector("summary")?.focus();
       } else if (selected) setSelected(null);
@@ -183,7 +193,21 @@ export default function ProjectView({ slug, focus, reduced }: ChapterProps & { s
     setFit(value);
   };
 
-  const caption = selected ? captionFor(drawing, selected) : isSchema ? "Select a table to see what it holds and what it links to." : "Select a stage to see what happens there and what comes next.";
+  const caption = selected ? captionFor(drawing, selected)
+    : isSchema ? "Select a table to see what it holds and what it links to."
+      : drawing.kind === "sketch" ? "Select a part of the sketch to see what changed."
+        : "Select a stage to see what happens there and what comes next.";
+
+  // A caption longer than its strip scrolls; it then takes focus, so it can be scrolled from the keyboard.
+  useLayoutEffect(() => {
+    const strip = captionRef.current;
+    if (!strip) return;
+    const measure = () => setCaptionScrolls(strip.scrollHeight > strip.clientHeight + 1);
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(strip);
+    return () => observer.disconnect();
+  }, [caption]);
 
   return (
     <div className="project" ref={rootRef} data-phase={phase} data-zoom={focus.rect && !reduced ? "" : undefined}>
@@ -199,7 +223,12 @@ export default function ProjectView({ slug, focus, reduced }: ChapterProps & { s
       </nav>
       <div className="project-grid">
         <div className="project-facts" ref={factsRef} data-scrolls={factsScroll || undefined}>
-          <h2 className="project-title" ref={titleRef} tabIndex={-1}>{project.title}</h2>
+          <div className="facts-head">
+            <h2 className="project-title" ref={titleRef} tabIndex={-1}>{project.title}</h2>
+            <button type="button" className="facts-toggle" aria-expanded={factsOpen} aria-controls={`facts-${project.slug}`} onClick={() => setFactsOpen((open) => !open)}>Facts <span aria-hidden="true">{factsOpen ? "▴" : "▾"}</span></button>
+          </div>
+          <div className="facts-more" id={`facts-${project.slug}`} data-open={factsOpen || undefined}>
+          <p className="facts-kicker">{project.kicker}</p>
           <p className="project-line">{project.line}</p>
           <ul className="fact-list">{project.facts.map((fact) => <li key={fact}>{fact}</li>)}</ul>
           <p className="project-links">
@@ -208,6 +237,7 @@ export default function ProjectView({ slug, focus, reduced }: ChapterProps & { s
             {project.links?.map((link) => <ExternalLink key={link.url} href={link.url} name={`${link.label} fork branches`}>{link.label}</ExternalLink>)}
           </p>
           {project.credit && <p className="credit">{project.credit}</p>}
+          </div>
         </div>
         <div className="project-drawing" data-cramped={cramped || undefined}>
           <div className="drawing-controls">
@@ -224,7 +254,7 @@ export default function ProjectView({ slug, focus, reduced }: ChapterProps & { s
             </span>
             <details className="read-as-text" ref={textRef}>
               <summary>Read as text</summary>
-              <div className="read-as-text-body"><DrawingText drawing={drawing} /></div>
+              <div className="read-as-text-body" tabIndex={0} role="region" aria-label="Drawing as text"><DrawingText drawing={drawing} /></div>
             </details>
           </div>
           <div className="drawing-plate" ref={plateRef} data-fit={fit || undefined}>
@@ -232,7 +262,7 @@ export default function ProjectView({ slug, focus, reduced }: ChapterProps & { s
               <CodexDrawing drawing={drawing} run={run} start={inView} reduced={reduced} selected={selected} onSelect={setSelected} captionId={captionId} />
             </div>
           </div>
-          <p className="drawing-caption" id={captionId} aria-live="polite" data-selected={selected ? "" : undefined}>{caption}</p>
+          <p className="drawing-caption" id={captionId} ref={captionRef} aria-live="polite" tabIndex={captionScrolls ? 0 : undefined} data-selected={selected ? "" : undefined}>{caption}</p>
         </div>
       </div>
     </div>

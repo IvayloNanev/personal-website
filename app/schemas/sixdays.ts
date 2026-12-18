@@ -42,7 +42,7 @@ export const sixDaysFlow: Drawing = {
   notes: [
     // source: closure-to-reopening-navigator/lib/navigator-data.ts:6 (limit 50000, start = four years back, Jan 1), :9 (AbortSignal.timeout(10000))
     { x: 14, y: 150, text: "50,000 a page · 10 s timeout" },
-    { x: 14, y: 167, text: "from Jan 1, four years back", size: 11 },
+    { x: 14, y: 167, text: "from Jan 1, four years back", size: 11.5 },
     { x: 428, y: 310, text: "6 h · one request in flight", for: "cache", anchor: "middle" },
   ],
   marks: [

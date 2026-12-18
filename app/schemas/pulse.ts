@@ -115,7 +115,7 @@ export const pulseSchema: Drawing = {
     { x: 12, y: 32, text: "28 tables ·" },
     { x: 12, y: 48, text: "all row-level security" },
     // Not drawn: the six keys from outreach_records and product_b_underbooking_decisions to staff_accounts (see the top of this file).
-    { x: 12, y: 66, text: "14 drawn", size: 11 },
+    { x: 12, y: 66, text: "14 drawn", size: 11.5 },
   ],
 };
 

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import About from "./chapters/About";
 import Contact from "./chapters/Contact";
 import Home from "./chapters/Home";
@@ -8,6 +8,7 @@ import Work from "./chapters/Work";
 import type { ChapterProps } from "./chapters/shared";
 import { reels, workItems, type ReelKey, type Slug } from "./content";
 import { useProjectFocus } from "./motion/useProjectFocus";
+import { revealDeepLink } from "./motion/deepLink";
 import { useDocumentPause, useReelTransition } from "./useReelTransition";
 
 function Reel({ active, moving, reel }: { active: boolean; moving: boolean; reel: ReelKey }) {
@@ -112,12 +113,18 @@ export default function Page() {
   useEffect(() => { navigate.current = { go, reset }; }, [go, reset]);
   // Set while a navigation from the hash is pending, so the stale state of that render is not written back.
   const fromHash = useRef(true);
+  // A reel opened by the page's link is shown once it is in place (a project's page shows itself when it mounts).
+  const deepReel = useRef<number | null>(null);
   useEffect(() => {
     const apply = (initial: boolean) => {
       const target = parseHash(window.location.hash);
-      if (initial) fromHash.current = Boolean(target);
+      if (initial) {
+        fromHash.current = Boolean(target);
+        if (!target || target.reel === 0) revealDeepLink();
+        else if (!target.project) deepReel.current = target.reel;
+      }
       if (!target) return;
-      navigate.current.go(target.reel);
+      navigate.current.go(target.reel, initial);
       navigate.current.reset(target.project);
     };
     apply(true);
@@ -125,6 +132,10 @@ export default function Page() {
     window.addEventListener("hashchange", onHashChange);
     return () => window.removeEventListener("hashchange", onHashChange);
   }, []);
+
+  useLayoutEffect(() => {
+    if (deepReel.current !== null && deepReel.current === active) { deepReel.current = null; revealDeepLink(); }
+  }, [active]);
 
   useEffect(() => {
     if (fromHash.current) { fromHash.current = false; return; }
@@ -182,6 +193,8 @@ export default function Page() {
     for (const name of events) window.addEventListener(name, skip, { capture: true, passive: true });
     intro.addEventListener("animationend", onEnd);
     const done = window.setTimeout(skip, Math.max(0, 1400 - performance.now()));
+    // On phones a link to a reel or project waits for its chapter with everything hidden (globals.css): no countdown.
+    if (document.documentElement.hasAttribute("data-deep") && window.matchMedia("(max-width: 900px)").matches) skip();
     return skip;
   }, []);
 
