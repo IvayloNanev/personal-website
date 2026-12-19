@@ -178,3 +178,9 @@ p{line-height:1.6}
 .capabilities article{padding:4px 0}
 .capabilities article p{line-height:1.4}
 }
+/* No-JS fallback in index.html (inside <noscript>); studio.js replaces #stage when scripts run. */
+.static-sheet .content>h2{margin-top:1.4em}
+.static-sheet ul{list-style:none;padding:0;margin:.6em 0 0;display:grid;gap:12px}
+.static-sheet li h2{font-size:clamp(20px,1.6vw,28px)}
+.static-sheet li p,.static-sheet .content>p{max-width:72ch;margin:.35em 0}
+.static-sheet a{text-decoration:underline;text-underline-offset:4px;margin-right:14px}

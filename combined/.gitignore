@@ -1,2 +1,4 @@
 /dist/
 /node_modules/
+# Preview screenshots taken from the built site (not used by the site).
+/*.png

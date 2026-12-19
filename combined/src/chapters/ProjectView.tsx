@@ -156,7 +156,7 @@ export default function ProjectView({ slug, reduced }: { slug: Slug; reduced: bo
       <div className="project-grid">
         <div className="project-facts" ref={factsRef} data-scrolls={factsScroll || undefined}>
           <div className="facts-head">
-            <h2 className="project-title" ref={titleRef} tabIndex={-1}>{project.title}</h2>
+            <h1 className="project-title" ref={titleRef} tabIndex={-1}>{project.title}</h1>
             <button className="jump" type="button" onClick={() => {
               const controls = rootRef.current?.querySelector<HTMLElement>(".drawing-controls");
               controls?.scrollIntoView({block:"start"});

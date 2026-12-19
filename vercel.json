@@ -2,11 +2,5 @@
   "framework": null,
   "installCommand": "npm ci --prefix combined",
   "buildCommand": "npm run build --prefix combined",
-  "outputDirectory": "combined/dist",
-  "headers": [
-    {
-      "source": "/(.*)",
-      "headers": [{ "key": "X-Robots-Tag", "value": "noindex" }]
-    }
-  ]
+  "outputDirectory": "combined/dist"
 }
