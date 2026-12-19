@@ -1,7 +1,7 @@
 import { createRoot } from 'react-dom/client';
 import { useSyncExternalStore } from 'react';
 import ProjectView from './chapters/ProjectView';
-import { workItems, type Slug } from './content';
+import type { Slug } from './content';
 
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
 function subscribe(update: () => void) {
@@ -20,4 +20,5 @@ function mount(node: HTMLElement, slug: Slug) {
   return () => root.unmount();
 }
 
-Object.assign(window, { technical: {mount, items: workItems.map(p => [p.slug,p.title,p.tag])} });
+// studio.js injects this bundle on a project route and then calls window.projectStudy.mount.
+Object.assign(window, { projectStudy: { mount } });
