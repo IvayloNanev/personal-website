@@ -104,7 +104,7 @@ function render(){
   const hash=location.hash.slice(1).replace(/^work-/,'');
   const project=studies.find(p=>p[0]===hash);
   const index=Math.max(0,reels.findIndex(a=>a.hash==='#'+(project?'work':hash)));
-  const current=reels[index], key=current.hash.slice(1), title=current.getAttribute('aria-label');
+  const current=reels[index], key=current.hash.slice(1), title=current.dataset.title;
   reels.forEach(a=>{
     a.classList.toggle('is-active',a===current);
     a.querySelector(".reel-object").classList.toggle('is-loaded',a===current);
