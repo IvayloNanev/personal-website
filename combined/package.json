@@ -2,7 +2,8 @@
   "name": "atelier-combined",
   "private": true,
   "scripts": {
-    "build": "node build.mjs"
+    "build": "node build.mjs",
+    "test": "node test.mjs"
   },
   "dependencies": {
     "react": "19.2.6",
