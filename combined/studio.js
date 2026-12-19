@@ -1,8 +1,17 @@
 const $ = selector => document.querySelector(selector);
 const stage = $('#stage');
+const gate = $('.projection-screen');
 const reels = [...document.querySelectorAll('.reel-control')];
+const site = window.workIndex;
+const items = site.items;
 const number = n => String(n).padStart(2,'0');
 const repeat = (n, draw) => Array.from({length:n}, (_,i)=>draw(i)).join('');
+const quiet = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+const titleOf = slug => items.find(p=>p.slug===slug).title;
+
+// Links: "→" stays on the site; "↗" leaves it, in a new tab; the email address carries no glyph.
+const internal = (label, href, cls='go') => `<a class="${cls}" href="${href}">${label} <span aria-hidden="true">→</span></a>`;
+const external = (label, href) => `<a href="${href}" target="_blank" rel="noreferrer">${label} <span aria-hidden="true">↗</span><span class="visually-hidden"> (opens in new tab)</span></a>`;
 
 // A technical plate with independently driven film spools.
 function projector(){
@@ -40,133 +49,219 @@ function projector(){
   <g font-family="Georgia" font-size="17" font-style="italic" fill="currentColor" stroke="none"><text x="31" y="27">Fig. I</text><text x="420" y="304">b.</text><text x="77" y="407">c.</text><text x="240" y="473" text-anchor="middle" letter-spacing="2">Il proiettore</text></g></svg>`;
 }
 
-const studies = [
- ...window.technical.items,
- ['coffee','AI Strategy for Independent Coffee Shops','Strategy · Original studies','Where could an independent café use AI without losing the personal touch?',null,'A strategy study mapping the customer journey, daily operations and an implementation roadmap.',null,null,'coffee-ai'],
- ['cinematic','Cinematic Portfolio','Design · Original studies','A study in how editorial type, photography and motion can guide a visitor through a developer’s work.',null,'I designed the interface, motion and responsive layouts for the earlier edition of this portfolio.',null,null,'cinematic-portfolio'],
- ['vintage','Vintage Unit Converter','Front end · Original studies','Distance, temperature and weight conversions through the controls of a vintage dashboard.',null,'I designed the dashboard and built the unit swap and conversion feedback with HTML, CSS and JavaScript.','vintage-unit-converter',null,'vintage-converter','Screenshot of the Vintage Unit Converter: a dashboard with two gauges, Distance, Temperature and Weight tabs, a unit swap button and 100 kilometers converted to 62.137119 miles'],
-];
-const processSteps = [
- ['Discover','Read the request','Start with a licensing email. What does the coordinator have to find before they can reply?'],
- ['Define','Choose one useful outcome','Give the coordinator a brief they can check, with missing terms called out and a follow-up ready for review.'],
- ['Design','Keep the source close','Put the draft next to the details it relies on. Make uncertainty visible before anyone approves a reply.'],
- ['Build','Connect the pieces','Use a structured Claude response, a Supabase case record and a workflow that stops for human review.'],
- ['Refine','Test the awkward cases','Try incomplete and contradictory requests. Check the draft against the original email and add regression tests.']
-];
-const pages = {
- bring:[['Strategic thinking','Start with a decision. For Six Days, that meant asking how long a restaurant might stay closed.','six-days'],
- ['Practical AI','Let AI find missing licensing terms while the coordinator keeps final approval.','syncflow'],
- ['Human-centered design','Show a store manager exactly which rows need correction before printing a report.','sales-report'],
- ['Engineering','Enforce access at the database so members and staff see the right records.','pulse-studio'],
- ['Clear communication','Connect each AI proposal to a specific moment in a café customer’s visit.','coffee'],
- ['Continuous learning','Explore how familiar physical controls can make a digital tool easier to understand.','vintage']],
- builder:[['AI','I start by deciding which judgment belongs to a person. That choice shaped the approval step in SyncFlow.','syncflow'],
- ['Design','I sketch the interaction first. A small detail like swapping units should feel as direct as turning a dial.','vintage'],
- ['Product','I work from the experience down to the data model. A class booking needs to make sense for the member and the front desk.','pulse-studio']],
- capabilities:[['AI & product strategy','Claude API, structured outputs, evaluation sets, workflow design and human review.','syncflow'],
- ['Front-end development','TypeScript, Next.js, React, Tailwind CSS and responsive data visualization.','six-days'],
- ['Design & experience','Figma, user journeys, prototyping, typography and motion design.','cinematic'],
- ['Backend & quality','Postgres, Supabase, row-level security, SQL functions, pgTAP and Playwright.','pulse-studio']]
+// Small machine sketches that ink in beside a Selected Work row on hover (desktop only).
+const minis = {
+ syncflow:'M6 16h34v24H6zM6 16l17 13 17-13M46 28h16m-5-5 5 5-5 5M90 28m-13 0a13 13 0 1 0 26 0a13 13 0 1 0-26 0M90 12v-5m0 42v-5m16-16h5m-42 0h5m27-11 4-4m-34 30 4-4m0-22-4-4m30 30 4 4',
+ 'pulse-studio':'M6 12h36v32H6zM6 21h36M18 12v32M30 12v32M6 32h36M86 28m-18 0a18 18 0 1 0 36 0a18 18 0 1 0-36 0M86 10v36M68 28h36M73 15l26 26M99 15 73 41M48 28h12',
+ 'six-days':'M30 30m-20 0a20 20 0 1 0 40 0a20 20 0 1 0-40 0M30 30V16m0 14 9 6M60 14v32m8-32v32m8-32v32m8-32v32m8-32v32m-48 4 52-36',
+ 'sales-report':'M6 8h40v40H6zM6 18h40M6 28h40M6 38h40M20 8v40M60 48V30m12 18V20m12 28V26m12 22V12M56 48h48',
+ vintage:'M8 40a22 22 0 0 1 44 0M30 40l12-14M12 32l4 2m4-12 3 4m10-7v5m10-2-3 4M60 40a22 22 0 0 1 44 0M82 40l-8-17M64 32l4 2m4-12 3 4m10-7v5m10-2-3 4M8 44h96',
+ fixes:'M18 8l14 40M46 8 32 48M22 18a12 12 0 0 1 20 0M28 40h8M60 44l26-26m0 0 6-14 12 2-6 12-12 6m-26 20-4 4 4 4 4-4'
+};
+const mini = slug => `<svg class="mini" viewBox="0 0 110 56" aria-hidden="true"><path pathLength="1" d="${minis[slug]}"/></svg>`;
+
+// The SyncFlow pipeline above the process steps. Choosing a step inks the stations up to it.
+const glyphs = ['M14 17h20v14H14zM14 17l10 8 10-8','M13 18h8l2 3h12v11H13z','M24 13v22M13 24h22M16 16l16 16M32 16 16 32','M12 24c6-8 18-8 24 0-6 8-18 8-24 0ZM21 24a3 3 0 1 0 6 0a3 3 0 1 0-6 0','M34 31c0-7-5-11-13-11h-6M19 15l-5 5 5 5'];
+const pipeline = () => `<ol class="pipe" aria-label="SyncFlow, from email to reply">${site.pipeline.map((name,i)=>`<li><svg viewBox="0 0 48 48" aria-hidden="true"><circle class="ghost" cx="24" cy="24" r="20"/><path class="ink" pathLength="1" d="M24 4a20 20 0 1 1 0 40a20 20 0 1 1 0-40"/><path class="ink" pathLength="1" d="${glyphs[i]}"/><circle class="mark" cx="41" cy="9" r="4"/></svg><span>${name}</span></li>`).join('')}</ol>`;
+
+// Figures: the final value is in the page for screen readers; the count-up runs in an aria-hidden copy.
+const ledger = (list, cls) => `<dl class="ledger ${cls}">${list.map((s,i)=>`<div style="--i:${i}"><dt>${s.label}</dt><dd><span class="visually-hidden">${s.value}${s.suffix||''}</span><span aria-hidden="true"><span class="count" data-to="${s.value}" style="min-width:${String(s.value).length}ch">${s.value}</span>${s.suffix||''}</span><i class="tally"></i></dd></div>`).join('')}</dl>`;
+
+function page(key,title){
+  if(key==='about'){
+    const proof = site.aboutStats.map(label=>site.stats.find(s=>s.label===label));
+    return `<div class="hero"><div class="hero-copy"><p class="name">Ivaylo Nanev</p>
+  <h1>Every great product<br>starts with an idea.<br><em>I build the rest.</em></h1>
+  <p class="role">${site.about.role.replace('&','&amp;')}</p>
+  <p class="open-to">${site.about.openTo}</p>
+  ${ledger(proof,'proof')}<p class="footnote">${site.statsNote}</p>
+  <div class="actions">${internal('See selected work','#work','primary')}${internal('Get in touch','#contact')}</div></div>
+  <figure class="projector">${projector()}<figcaption class="projecting" aria-hidden="true">projecting: <span id="projecting">${reels[1].dataset.title}</span></figcaption></figure></div>`;
+  }
+  if(key==='process') return `<h1>My Process</h1><p class="lead">How a licensing email becomes a reviewable brief in SyncFlow.</p>${pipeline()}
+  <div class="sequence" role="group" aria-label="Process steps">${site.processSteps.map(({name},i)=>`<button type="button" data-step="${i}" aria-pressed="${!i}"><span>${number(i+1)}</span>${name}</button>`).join('')}</div>
+  <div id="explanation" aria-live="polite"></div><p class="study-link">${internal('SyncFlow study','#syncflow')}</p>`;
+  if(key==='bring') return `<h1>What I Bring</h1><div class="entries bring">${site.bring.map(({title,proof,slug},i)=>`<article><small>${number(i+1)}</small><h2>${title}</h2><p>${proof}</p>${internal(titleOf(slug),'#'+slug)}</article>`).join('')}</div>`;
+  if(key==='builder') return `<h1>The Builder</h1><p class="lead">From question to running system.</p><div class="cutaway">${site.builder.map(b=>`<article><h2>${titleOf(b.slug)}</h2><dl>${['interface','logic','data'].map(layer=>`<div class="stratum ${layer}"><dt>${layer==='interface'?'Interface':layer==='logic'?'Logic':'Data'}</dt><dd>${b[layer]}</dd></div>`).join('')}</dl>${internal('Study','#'+b.slug)}</article>`).join('')}</div>`;
+  if(key==='capabilities') return `<h1>Capabilities</h1>${ledger(site.stats,'big')}<p class="footnote">${site.pgtapNote} · ${site.statsNote}</p>
+  <div class="stack">${site.toolkit.map(g=>`<section><h2>${g.title}</h2><ul>${g.tools.map(t=>`<li><span>${t.name}</span><small>${t.used}</small></li>`).join('')}</ul></section>`).join('')}</div>`;
+  if(key==='work') return `<h1>Selected Work</h1><ol class="gallery">${items.map(({slug,title,tags,pitch},i)=>`<li><a id="plate-${slug}" href="#${slug}"><span class="n">${number(i+1)}</span><span class="t"><strong>${title}</strong><span class="pitch">${pitch}</span></span><small>${tags}</small>${mini(slug)}<span class="go-glyph" aria-hidden="true">→</span></a></li>`).join('')}</ol>`;
+  const c=site.contact;
+  return `<div class="contact-card"><h1>Let’s build <em>together.</em></h1>
+  <div class="audiences"><section><h2>For hiring teams</h2><p>${c.hiring}</p></section><section><h2>For clients</h2><p>${c.clients}</p></section></div>
+  <div class="links"><a href="mailto:${c.email}">${c.email}</a>${external('LinkedIn',c.linkedin)}${external('GitHub',c.github)}</div></div>`;
+}
+
+// The React project page (dist/diagrams.js) loads on a project route, or early from the Work reel.
+let diagrams;
+const loadDiagrams = () => diagrams ||= new Promise((resolve,reject)=>{
+  if(window.projectStudy) return resolve();
+  const script=document.createElement('script');
+  script.src='diagrams.js';
+  script.onload=resolve;
+  script.onerror=()=>{diagrams=undefined;reject()};
+  document.head.append(script);
+});
+
+const turnLink = (a, dir, label, glyph, href) => {
+  a.href=href;
+  a.innerHTML = dir<0 ? `<span aria-hidden="true">${glyph}</span><span class="visually-hidden">Previous: </span><span class="turn-name">${label}</span>`
+    : `<span class="visually-hidden">Next: </span><span class="turn-name">${label}</span><span aria-hidden="true">${glyph}</span>`;
 };
 
-function sequence(steps){
-  return `<div class="sequence">${steps.map(([name],i)=>`<button data-step="${i}" aria-pressed="${!i}"><span>${number(i+1)}</span>${name}</button>`).join('')}</div><div id="explanation" aria-live="polite"></div>`;
-}
-function work(project){
-  if (!project) return `<h1>Selected Work</h1><div class="gallery">${studies.map(([id,name,tag],i)=>`<a id="plate-${id}" href="#${id}"><span>${number(i+1)}</span><strong>${name}</strong><small>${tag}</small> ↗</a>`).join('')}</div>`;
-  const [id,name,tag,question,,note,repo,,image,alt]=project;
-  const following=studies[(studies.indexOf(project)+1)%studies.length];
-  return `<div class="between"><a href="#work">← All projects</a><a href="#${following[0]}">Next project →</a></div>
-  <div class="detail illustrated"><div><small>${tag}</small><h1>${name}</h1><p class="lead">${question}</p>
-  <p class="credit">${note}</p>
-  ${repo?`<div class="actions"><a href="https://github.com/IvayloNanev/${repo}">View code ↗</a></div>`:''}</div>
-  <img src="public/projects/${image}.webp" alt="${alt||name+' project artwork'}"></div>`;
-}
-
-function page(key,title,project){
-  if(key==='about') return `<div class="hero"><div><p class="name">Ivaylo Nanev</p>
-  <h1>Every great product<br>starts with an idea.<br><em>I build the rest.</em></h1>
-  <p class="role">AI Product Designer &amp; Software Engineer</p>
-  <div class="actions"><a class="primary" href="#work">Explore my work &nbsp; →</a><a href="#contact">Let’s connect ↗</a></div></div>${projector()}</div>`;
-  if(key==='process') return `<h1>My Process</h1><p class="lead">How a licensing email becomes a reviewable brief in <a href="#syncflow">SyncFlow ↗</a></p>${sequence(processSteps)}`;
-  if(key==='contact') return `<div class="contact"><div><small>Open to new opportunities</small><h1>Let’s build<br><em>together.</em></h1>
-  <p class="lead">Have a product in mind? Tell me who it’s for and where you’re stuck.</p></div>
-  <div class="links"><a href="mailto:ivaylonanev@pursuit.org">ivaylonanev@pursuit.org ↗</a>
-  <a href="https://www.linkedin.com/in/dr-ethan-nanev-67620688/">LinkedIn ↗</a><a href="https://github.com/IvayloNanev">GitHub ↗</a></div></div>`;
-  if(key==='work') return work(project);
-  return `<h1>${title}</h1>${key==='capabilities'?'<p class="credit">Across the four software projects, including team contributions, the codebases cover 42 Postgres tables, 74 SQL functions and 600+ automated tests.</p>':''}<div class="entries ${key}">${pages[key].map(([label,copy,id],i)=>`<article><small>${number(i+1)}</small><h2>${label}</h2><p>${copy}</p><a href="#${id}">${studies.find(p=>p[0]===id)[1]} ↗</a></article>`).join('')}</div>`;
-}
-
-let unmount, lastProject;
+let unmount, mounted=false, lastProject, renderId=0, settle;
 function render(){
   unmount?.();
-  unmount = undefined;
-  const hash=location.hash.slice(1).replace(/^work-/,'');
-  const project=studies.find(p=>p[0]===hash);
+  unmount=undefined; mounted=false;
+  const id=++renderId;
+  let hash=location.hash.slice(1).replace(/^work-/,'');
+  const at=items.findIndex(p=>p.slug===hash), project=items[at];
+  // Links to retired studies, or any other unknown page, land on Selected Work.
+  if(hash && !project && !reels.some(a=>a.hash==='#'+hash)){ history.replaceState(null,'','#work'); hash='work'; }
   const index=Math.max(0,reels.findIndex(a=>a.hash==='#'+(project?'work':hash)));
   const current=reels[index], key=current.hash.slice(1), title=current.dataset.title;
   reels.forEach(a=>{
     a.classList.toggle('is-active',a===current);
-    a.querySelector(".reel-object").classList.toggle('is-loaded',a===current);
+    a.querySelector('.reel-object').classList.toggle('is-loaded',a===current);
     if(a===current) a.setAttribute('aria-current','page');
     else a.removeAttribute('aria-current');
   });
   const n=number(index+1);
-  $('#prev').href=reels[(index+6)%7].hash;
-  $('#next').href=reels[(index+1)%7].hash;
-  $('#counter').textContent='Folio '+n+' / 07';
+  if(project){
+    const prev=items[(at-1+items.length)%items.length], next=items[(at+1)%items.length];
+    turnLink($('#prev'),-1,prev.title,'‹','#'+prev.slug);
+    turnLink($('#next'),1,next.title,'›','#'+next.slug);
+    $('#counter').textContent=`Project ${at+1} / ${items.length}`;
+  }else{
+    const prev=reels[(index+6)%7], next=reels[(index+1)%7];
+    turnLink($('#prev'),-1,prev.dataset.title,'←',prev.hash);
+    turnLink($('#next'),1,next.dataset.title,'→',next.hash);
+    $('#counter').textContent=`Folio ${n} / 07`;
+  }
   $('#folio').textContent=n;
-  $('#status').textContent='Folio '+n+' / 07 · '+(project?.[1]||title);
-  document.title=(project?.[1]||title)+' — Ivaylo Nanev';
-  if(current.getBoundingClientRect().width<100) current.scrollIntoView({inline:'nearest',block:'nearest'});
-  const previous = lastProject;
-  lastProject = project?.[0];
-  if(window.technical.items.includes(project)){
-    stage.innerHTML='<section id="technical" aria-label="Interactive project study"></section>';
-    unmount=window.technical.mount($('#technical'),hash);
+  $('#rail-caption').textContent=title;
+  $('#hint').textContent=project?'← → next project · Esc all work':'Choose a reel or use ← →';
+  $('#status').textContent=project?`Project ${at+1} / ${items.length} · ${project.title}`:`Folio ${n} / 07 · ${title}`;
+  document.title=(project?.title||title)+' — Ivaylo Nanev';
+  gate.classList.toggle('is-study',!!project);
+  const previous=lastProject;
+  lastProject=project?.slug;
+  if(project){
+    stage.innerHTML=`<section id="technical" aria-label="Project study"><p class="chapter-label"><span>06</span>Selected Work · Project ${at+1} / ${items.length}</p><div class="project-root"></div></section>`;
+    loadDiagrams().then(()=>{
+      if(id!==renderId) return;
+      unmount=window.projectStudy.mount($('.project-root'),project.slug);
+      mounted=true;
+    },()=>{ if(id===renderId) $('.project-root').innerHTML=`<p class="lead">This study could not load. ${internal('Back to all work','#work')}</p>`; });
     return;
   }
-  stage.innerHTML=`<section class="sheet ${key}"><p class="chapter-label"><span>${n}</span>${title}${index===0?' · 2026':''}</p><div class="content">${page(key,title,project)}</div></section>`;
-  const steps=key==='process'?processSteps:null;
-  if(steps){
-    const buttons=[...stage.querySelectorAll('[data-step]')];
-    function choose(i){
-      buttons.forEach((b,j)=>b.setAttribute('aria-pressed',String(j===i)));
-      const [,text,body]=steps[i];
-      $('#explanation').innerHTML=body?`<h2>${text}</h2><p>${body}</p>`:`<p>${text}</p>`;
-    }
-    buttons.forEach((button,i)=>{
-      button.onclick=()=>choose(i);
-      button.onpointerenter=e=>{if(e.pointerType==='mouse')choose(i)};
-      button.onfocus=()=>choose(i);
-    });
-    choose(0);
+  stage.innerHTML=`<section class="sheet ${key}"><p class="chapter-label"><span>${n}</span>${title}${index===0?' · 2026':''}</p><div class="content">${page(key,title)}</div></section>`;
+  if(key==='process') steps();
+  if(key==='about'||key==='capabilities') countUp();
+  if(key==='work'){
+    stage.querySelector('.gallery').addEventListener('pointerover',()=>loadDiagrams().catch(()=>{}),{once:true});
+    (window.requestIdleCallback||setTimeout)(()=>{ if(id===renderId) loadDiagrams().catch(()=>{}); },{timeout:3000});
+    if(previous) $('#plate-'+previous)?.focus();
   }
-  if(previous && hash==='work') $('#plate-'+previous)?.focus();
 }
+
+function steps(){
+  const buttons=[...stage.querySelectorAll('[data-step]')], stations=[...stage.querySelectorAll('.pipe li')];
+  function choose(i){
+    buttons.forEach((b,j)=>b.setAttribute('aria-pressed',String(j===i)));
+    stations.forEach((s,j)=>{s.classList.toggle('on',j<=i);s.classList.toggle('now',j===i)});
+    const {title,body,evidence}=site.processSteps[i];
+    $('#explanation').innerHTML=`<h2>${title}</h2><p>${body}</p><p class="evidence"><span>In the repository</span>${evidence}</p>`;
+  }
+  buttons.forEach((button,i)=>{
+    button.onclick=()=>choose(i);
+    button.onpointerenter=e=>{if(e.pointerType==='mouse')choose(i)};
+    button.onfocus=()=>choose(i);
+  });
+  choose(0);
+}
+
+// Each figure counts up once per visit, 60ms apart.
+function countUp(){
+  if(quiet()) return;
+  stage.querySelectorAll('.count').forEach((el,i)=>{
+    const to=+el.dataset.to, start=performance.now()+i*60;
+    el.textContent='0';
+    const tick=now=>{
+      const k=Math.min(1,Math.max(0,(now-start)/900));
+      el.textContent=String(Math.round(to*(1-(1-k)**3)));
+      if(k<1) requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  });
+}
+
+// The projector's spools run faster for a moment when a reel is loaded, and while a reel is pointed at.
+function spools(rate, ms){
+  const turns=[...stage.querySelectorAll('.spin')].flatMap(el=>el.getAnimations());
+  if(!turns.length||quiet()) return;
+  cancelAnimationFrame(settle);
+  if(!ms){ turns.forEach(a=>a.playbackRate=rate); return; }
+  const from=performance.now();
+  const step=now=>{
+    const k=Math.min(1,(now-from)/ms);
+    turns.forEach(a=>a.playbackRate=rate+(1-rate)*k);
+    if(k<1) settle=requestAnimationFrame(step);
+  };
+  settle=requestAnimationFrame(step);
+}
+reels.forEach((reel,i)=>{
+  reel.addEventListener('pointerenter',()=>{
+    const caption=$('#projecting');
+    if(!caption) return;
+    caption.textContent=reel.dataset.title;
+    spools(3);
+  });
+  reel.addEventListener('pointerleave',()=>{
+    const caption=$('#projecting');
+    if(!caption) return;
+    caption.textContent=reels[1].dataset.title;
+    spools(1);
+  });
+});
+
+let gateTimer;
 render();
+spools(6,600);
 window.onhashchange=()=>{
   stage.focus({preventScroll:true});
+  // The film gate jumps: grain, a scratch and two frames of jitter, then the new reel fades in.
+  gate.classList.remove('is-changing');
+  void gate.offsetWidth;
+  gate.classList.add('is-changing');
+  clearTimeout(gateTimer);
+  gateTimer=setTimeout(()=>gate.classList.remove('is-changing'),420);
   render();
-  $('.is-active .reel-object').animate([{rotate:'0deg'},{rotate:'720deg'}],{duration:matchMedia('(prefers-reduced-motion: reduce)').matches?0:680,easing:'ease-out'});
+  spools(6,600);
+  // Phones scroll the page: a new reel starts at the top.
+  if(matchMedia('(max-width: 900px)').matches && !/^#plate-/.test('#'+(document.activeElement?.id||''))) window.scrollTo(0,0);
+  if(!quiet()) $('.is-active .reel-object').animate([{rotate:'0deg'},{rotate:'720deg'}],{duration:680,easing:'ease-out'});
 };
 window.onkeydown=e=>{
   if(e.altKey||e.metaKey||e.ctrlKey||e.shiftKey)return;
-  if(unmount){
-    if(!['ArrowLeft','ArrowRight'].includes(e.key) || !e.target.matches('body,#stage,.project-title'))return;
-    e.preventDefault();
-    $('.project-cycle[data-dir="'+(e.key==='ArrowLeft'?'prev':'next')+'"]').click();
-    return;
-  }
-  if(e.key==='Escape' && studies.some(p=>'#'+p[0]===location.hash)) location.hash='work';
+  const study=items.some(p=>'#'+p.slug===location.hash.replace(/^#work-/,'#'));
+  // On a mounted project page, Escape closes text, then a selection, then the page (ProjectView).
+  if(e.key==='Escape'){ if(study && !mounted) location.hash='work'; return; }
   const d=e.key==='ArrowLeft'?-1:e.key==='ArrowRight'?1:0;
   if(!d)return;
-  e.preventDefault();
   if(e.target.matches('[data-step]')){
+    e.preventDefault();
     const buttons=[...stage.querySelectorAll('[data-step]')];
     buttons[(buttons.indexOf(e.target)+d+buttons.length)%buttons.length].focus();
-  }else location.hash=$(d<0?'#prev':'#next').hash;
+    return;
+  }
+  // Panning a drawing or reading its text keeps the arrow keys.
+  if(e.target.closest('.drawing-scroll,.read-as-text-body,.drawing-caption'))return;
+  e.preventDefault();
+  location.hash=$(d<0?'#prev':'#next').hash;
 };
+// Nothing loops while the tab is hidden.
+document.addEventListener('visibilitychange',()=>document.documentElement.classList.toggle('is-paused',document.hidden));
 
 // A quiet, opt-in projector motor made from filtered noise.
 let motor;

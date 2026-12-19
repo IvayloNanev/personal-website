@@ -21,9 +21,8 @@ const narrow = () => window.matchMedia("(max-width: 900px)").matches;
 export default function ProjectView({ slug, reduced }: { slug: Slug; reduced: boolean }) {
   const at = workItems.findIndex((item) => item.slug === slug);
   const project = workItems[at];
-  const art = drawings[slug];
-  const prev = workItems[(at - 1 + workItems.length) % workItems.length];
-  const next = workItems[(at + 1) % workItems.length];
+  // A project has a codex drawing, or a screenshot (project.image) in its place.
+  const art = drawings[slug] ?? { flow: undefined };
   const [view, setView] = useState<"schema" | "flow">(art.schema ? "schema" : "flow");
   const [selected, setSelected] = useState<string | null>(null);
   const [run, setRun] = useState(0);
@@ -44,8 +43,9 @@ export default function ProjectView({ slug, reduced }: { slug: Slug; reduced: bo
   const factsRef = useRef<HTMLDivElement>(null);
   const textRef = useRef<HTMLDetailsElement>(null);
   const drawing = view === "schema" && art.schema ? art.schema : art.flow;
+  const image = project.image;
   const captionId = `caption-${project.slug}`;
-  const isSchema = drawing.kind === "schema";
+  const isSchema = drawing?.kind === "schema";
 
   const close = () => { location.hash = "work"; };
   useEffect(() => { titleRef.current?.focus({ preventScroll: true }); }, []);
@@ -56,9 +56,11 @@ export default function ProjectView({ slug, reduced }: { slug: Slug; reduced: bo
     if (!plate) return;
     const measure = () => {
       const width = Math.min(plate.clientWidth - 12, (plate.clientHeight - 12) * VIEW_W / VIEW_H);
-      const small = narrow() || width * MIN_TEXT_UNITS / VIEW_W < MIN_TEXT_PX;
-      setCramped(small);
-      if (!small || !manualSize.current) setFit(!small);
+      // Phones open the drawing fitted to the screen; "Enlarge" shows it at 1:1 in a box that pans sideways.
+      const phone = narrow();
+      const small = width * MIN_TEXT_UNITS / VIEW_W < MIN_TEXT_PX;
+      setCramped(phone || small);
+      if (!manualSize.current) setFit(phone || !small);
     };
     measure();
     const observer = new ResizeObserver(measure);
@@ -126,9 +128,9 @@ export default function ProjectView({ slug, reduced }: { slug: Slug; reduced: bo
     if (selected && narrow()) captionRef.current?.scrollIntoView({ block: "nearest" });
   }, [selected]);
 
-  const caption = selected ? captionFor(drawing, selected)
+  const caption = !drawing ? "" : selected ? captionFor(drawing, selected)
     : isSchema ? "Select a table to see what it holds and what it links to."
-      : drawing.kind === "sketch" ? "Select a part of the sketch to see what changed."
+      : drawing?.kind === "sketch" ? "Select a part of the sketch to see what changed."
         : "Select a stage to see what happens there and what comes next.";
 
   // A caption longer than its strip scrolls; it then takes focus, so it can be scrolled from the keyboard.
@@ -145,23 +147,13 @@ export default function ProjectView({ slug, reduced }: { slug: Slug; reduced: bo
   return (
     <div className="project" ref={rootRef}>
       <nav className="project-strip" aria-label="Project">
-        <button type="button" className="project-back" onClick={close}><span aria-hidden="true">←</span> Back to Work</button>
+        <a className="project-back" href="#work"><span aria-hidden="true">←</span> All work</a>
         <p className="project-kicker">{project.kicker}</p>
-        <span className="project-cycles">
-          <button type="button" className="project-cycle" data-dir="prev" onClick={() => { location.hash = prev.slug; }}><span aria-hidden="true">‹</span> {prev.title}</button>
-          <span aria-hidden="true" className="project-cycle-bar">|</span>
-          <button type="button" className="project-cycle" data-dir="next" onClick={() => { location.hash = next.slug; }}>{next.title} <span aria-hidden="true">›</span></button>
-        </span>
       </nav>
-      <div className="project-grid">
+      <div className="study-grid" data-image={image ? "" : undefined}>
         <div className="project-facts" ref={factsRef} data-scrolls={factsScroll || undefined}>
           <div className="facts-head">
             <h1 className="project-title" ref={titleRef} tabIndex={-1}>{project.title}</h1>
-            <button className="jump" type="button" onClick={() => {
-              const controls = rootRef.current?.querySelector<HTMLElement>(".drawing-controls");
-              controls?.scrollIntoView({block:"start"});
-              controls?.querySelector("button")?.focus({preventScroll:true});
-            }}>Explore drawing ↓</button>
             <button type="button" className="facts-toggle" aria-expanded={factsOpen} aria-controls={`facts-${project.slug}`} onClick={() => setFactsOpen((open) => !open)}>Facts <span aria-hidden="true">{factsOpen ? "▴" : "▾"}</span></button>
           </div>
           <div className="facts-more" id={`facts-${project.slug}`} data-open={factsOpen || undefined}>
@@ -176,6 +168,13 @@ export default function ProjectView({ slug, reduced }: { slug: Slug; reduced: bo
           {project.credit && <p className="credit">{project.credit}</p>}
           </div>
         </div>
+        {image ? (
+          <div className="project-drawing">
+            <div className="drawing-plate image-plate" ref={plateRef}>
+              <img src={image.src} width={image.width} height={image.height} alt={image.alt} />
+            </div>
+          </div>
+        ) : drawing && (
         <div className="project-drawing" data-cramped={cramped || undefined}>
           <div className="drawing-controls">
             {art.schema && (
@@ -187,7 +186,7 @@ export default function ProjectView({ slug, reduced }: { slug: Slug; reduced: bo
             <button type="button" className="draw-again" onClick={() => { setSelected(null); setRun((n) => n + 1); }}>Draw again <span aria-hidden="true">↻</span></button>
             <span className="segmented fit-toggle" role="group" aria-label="Drawing size">
               <button type="button" aria-pressed={fit} onClick={() => choose(true)}>Fit</button>
-              <button type="button" aria-pressed={!fit} onClick={() => choose(false)}>1:1</button>
+              <button type="button" aria-pressed={!fit} onClick={() => choose(false)}>Enlarge</button>
             </span>
             <details className="read-as-text" ref={textRef}>
               <summary>Read as text</summary>
@@ -202,6 +201,7 @@ export default function ProjectView({ slug, reduced }: { slug: Slug; reduced: bo
           </div>
           <p className="drawing-caption" id={captionId} ref={captionRef} aria-live="polite" tabIndex={captionScrolls ? 0 : undefined} data-selected={selected ? "" : undefined}>{caption}</p>
         </div>
+        )}
       </div>
     </div>
   );
