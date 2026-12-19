@@ -44,7 +44,7 @@ const studies = [
  ...window.technical.items,
  ['coffee','AI Strategy for Independent Coffee Shops','Strategy · Original studies','Where could an independent café use AI without losing the personal touch?',null,'A strategy study mapping the customer journey, daily operations and an implementation roadmap.',null,null,'coffee-ai'],
  ['cinematic','Cinematic Portfolio','Design · Original studies','A study in how editorial type, photography and motion can guide a visitor through a developer’s work.',null,'I designed the interface, motion and responsive layouts for the earlier edition of this portfolio.',null,null,'cinematic-portfolio'],
- ['vintage','Vintage Unit Converter','Front end · Original studies','Distance, temperature and weight conversions through the controls of a vintage dashboard.',null,'I designed the dashboard and built the unit swap and conversion feedback with HTML, CSS and JavaScript.','vintage-unit-converter',null,'vintage-converter'],
+ ['vintage','Vintage Unit Converter','Front end · Original studies','Distance, temperature and weight conversions through the controls of a vintage dashboard.',null,'I designed the dashboard and built the unit swap and conversion feedback with HTML, CSS and JavaScript.','vintage-unit-converter',null,'vintage-converter','Screenshot of the Vintage Unit Converter: a dashboard with two gauges, Distance, Temperature and Weight tabs, a unit swap button and 100 kilometers converted to 62.137119 miles'],
 ];
 const processSteps = [
  ['Discover','Read the request','Start with a licensing email. What does the coordinator have to find before they can reply?'],
@@ -74,13 +74,13 @@ function sequence(steps){
 }
 function work(project){
   if (!project) return `<h1>Selected Work</h1><div class="gallery">${studies.map(([id,name,tag],i)=>`<a id="plate-${id}" href="#${id}"><span>${number(i+1)}</span><strong>${name}</strong><small>${tag}</small> ↗</a>`).join('')}</div>`;
-  const [id,name,tag,question,,note,repo,,image]=project;
+  const [id,name,tag,question,,note,repo,,image,alt]=project;
   const following=studies[(studies.indexOf(project)+1)%studies.length];
   return `<div class="between"><a href="#work">← All projects</a><a href="#${following[0]}">Next project →</a></div>
   <div class="detail illustrated"><div><small>${tag}</small><h1>${name}</h1><p class="lead">${question}</p>
   <p class="credit">${note}</p>
   ${repo?`<div class="actions"><a href="https://github.com/IvayloNanev/${repo}">View code ↗</a></div>`:''}</div>
-  <img src="public/projects/${image}.webp" alt="${name} project artwork"></div>`;
+  <img src="public/projects/${image}.webp" alt="${alt||name+' project artwork'}"></div>`;
 }
 
 function page(key,title,project){
