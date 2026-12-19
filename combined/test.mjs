@@ -8,7 +8,7 @@ let passed = 0;
 const check = (name, fn) => { fn(); passed++; console.log("ok -", name); };
 
 check("dist has the root files", () => {
-  for (const file of ["og.png", "favicon.svg", "robots.txt", "sitemap.xml", "index.html", "diagrams.js"]) {
+  for (const file of ["og.png", "favicon.svg", "robots.txt", "sitemap.xml", "index.html", "diagrams.js", "work-index.js", "studio.js"]) {
     assert.ok(existsSync(join("dist", file)), `dist/${file} is missing`);
   }
 });
@@ -45,12 +45,64 @@ check("no private address in combined/", () => {
   }
 });
 
-check("every project link in src/content.ts ships in dist/diagrams.js", () => {
+check("every link in src/content.ts ships in the built scripts", () => {
   const content = readFileSync("src/content.ts", "utf8");
-  const bundle = readFileSync("dist/diagrams.js", "utf8");
-  const urls = [...content.matchAll(/(?:liveUrl|codeUrl|url):\s*"([^"]+)"/g)].map((m) => m[1]);
-  assert.ok(urls.length >= 6, "expected project URLs in content.ts");
-  for (const url of urls) assert.ok(bundle.includes(url), `${url} missing from dist/diagrams.js`);
+  const bundle = readFileSync("dist/diagrams.js", "utf8") + readFileSync("dist/work-index.js", "utf8");
+  const urls = [...content.matchAll(/(?:liveUrl|codeUrl|url|linkedin|github):\s*"([^"]+)"/g)].map((m) => m[1]);
+  assert.ok(urls.length >= 8, "expected project and contact URLs in content.ts");
+  for (const url of urls) assert.ok(bundle.includes(url), `${url} missing from the built scripts`);
+});
+
+// ---------- Content and navigation ----------
+const text = [...files("dist")].filter((path) => /\.(html|js|css|xml|txt|json|svg)$/.test(path));
+check("the removed studies are gone from dist", () => {
+  for (const path of text) assert.doesNotMatch(readFileSync(path, "utf8"), /coffee|cinematic/i, path);
+  for (const path of files("dist")) assert.doesNotMatch(path, /coffee|cinematic/i);
+});
+check("seven reels", () => {
+  assert.equal((html.match(/class="reel-control"/g) ?? []).length, 7);
+});
+check("internal links never carry the external ↗", () => {
+  const studio = readFileSync("studio.js", "utf8");
+  const shown = html.replace(/<noscript>[\s\S]*<\/noscript>/, "");
+  for (const source of [shown, studio]) {
+    for (const [a] of source.matchAll(/<a\b[^>]*href="#[^"]*"[^>]*>[\s\S]*?<\/a>/g)) assert.ok(!a.includes("↗"), a);
+  }
+  // The one helper for internal links writes →, the one for external links writes ↗ and opens a new tab.
+  assert.match(studio, /const internal = [^\n]*→/);
+  assert.match(studio, /const external = [^\n]*target="_blank"[^\n]*↗[^\n]*opens in new tab/);
+});
+
+// content.ts is TypeScript; the numbers are read from its built copy in dist/work-index.js.
+const site = (() => { const window = {}; new Function("window", readFileSync("dist/work-index.js", "utf8"))(window); return window.workIndex; })();
+check("the ledger numbers", () => {
+  assert.deepEqual(site.stats.map((s) => s.value), [391, 136, 42, 61, 74, 600]);
+  const source = readFileSync("src/content.ts", "utf8");
+  const block = source.slice(source.indexOf("export const stats"), source.indexOf("export const aboutStats"));
+  assert.equal((block.match(/\/\/ source:/g) ?? []).length, 6, "each figure needs a // source: comment");
+});
+check("six projects in order, each with a code or links URL", () => {
+  assert.deepEqual(site.items.map((p) => p.slug), ["syncflow", "pulse-studio", "six-days", "sales-report", "vintage", "fixes"]);
+  const source = readFileSync("src/content.ts", "utf8");
+  const starts = site.items.map(({ slug }) => source.indexOf(`slug: "${slug}"`)).sort((x, y) => x - y);
+  for (const { slug } of site.items) {
+    const start = source.indexOf(`slug: "${slug}"`);
+    const end = starts.find((at) => at > start) ?? source.indexOf("export const workItems");
+    assert.match(source.slice(start, end), /codeUrl:|links:/, `${slug} needs codeUrl or links`);
+  }
+});
+check("project images exist with their stated size", () => {
+  const source = readFileSync("src/content.ts", "utf8");
+  for (const [, src, width, height] of source.matchAll(/src: "([^"]+)",\s*width: (\d+),\s*height: (\d+)/g)) {
+    const file = readFileSync(join("dist", src));
+    // WebP (VP8 / VP8L / VP8X) dimensions.
+    const kind = file.toString("ascii", 12, 16);
+    const [w, h] = kind === "VP8X" ? [1 + file.readUIntLE(24, 3), 1 + file.readUIntLE(27, 3)]
+      : kind === "VP8L" ? [1 + (file.readUInt32LE(21) & 0x3fff), 1 + ((file.readUInt32LE(21) >> 14) & 0x3fff)]
+        : [file.readUInt16LE(26) & 0x3fff, file.readUInt16LE(28) & 0x3fff];
+    assert.deepEqual([w, h], [+width, +height], src);
+  }
+  for (const [, tag] of html.matchAll(/(<img\b[^>]*>)/g)) assert.match(tag, /width="\d+"[^>]*height="\d+"/, tag);
 });
 
 console.log(`${passed} checks passed`);
